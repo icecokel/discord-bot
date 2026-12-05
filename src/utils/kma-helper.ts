@@ -6,21 +6,26 @@ interface CurrentWeather {
   desc: string;
 }
 
-interface DailySummary {
-  date: string;
+interface DailyTemperatures {
   min: number | null;
   max: number | null;
-  sky: string;
-  popMax: number;
 }
 
-interface TodaySummary {
+interface ForecastDay extends DailyTemperatures {
   date: string;
-  current: CurrentWeather | null;
-  min: number | null;
-  max: number | null;
   popMax: number;
+  temperatureChange?: DailyTemperatures;
 }
+
+interface DailySummary extends ForecastDay {
+  sky: string;
+}
+
+interface TodaySummary extends ForecastDay {
+  current: CurrentWeather | null;
+}
+
+type WeatherComparisonTarget = "today" | "tomorrow";
 
 export interface ShortTermForecastResult {
   today: TodaySummary;
@@ -101,30 +106,29 @@ const getPty = (code: number): string => {
   return "";
 };
 
+const shiftDate = (date: Date, days: number): Date => {
+  const shifted = new Date(date);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted;
+};
+
+const formatKmaDate = (date: Date): string =>
+  date.toISOString().slice(0, 10).replace(/-/g, "");
+
 const getBaseDateTime = () => {
   // 단기예보 Base_time: 02, 05, 08, 11, 14, 17, 20, 23 (3시간 간격)
   // API 제공은 발표 후 약 10분 뒤
-  const now = new Date();
-  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-  const kstTime = new Date(utc + 9 * 60 * 60 * 1000);
-
-  const year = kstTime.getFullYear();
-  const month = String(kstTime.getMonth() + 1).padStart(2, "0");
-  const date = String(kstTime.getDate()).padStart(2, "0");
-  const todayStr = `${year}${month}${date}`;
-
-  let hours = kstTime.getHours();
-  let minutes = kstTime.getMinutes();
+  const kstTime = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  let hours = kstTime.getUTCHours();
+  const minutes = kstTime.getUTCMinutes();
 
   const baseTimes = [2, 5, 8, 11, 14, 17, 20, 23];
   let baseTime = 23;
-  let baseDate = todayStr;
+  let baseDate = formatKmaDate(kstTime);
 
   // 02:10 이전이면 어제 23시 데이터 사용
   if (hours < 2 || (hours === 2 && minutes < 10)) {
-    const yesterday = new Date(kstTime);
-    yesterday.setDate(yesterday.getDate() - 1);
-    baseDate = `${yesterday.getFullYear()}${String(yesterday.getMonth() + 1).padStart(2, "0")}${String(yesterday.getDate()).padStart(2, "0")}`;
+    baseDate = formatKmaDate(shiftDate(kstTime, -1));
     baseTime = 23;
   } else {
     if (minutes < 10) hours -= 1;
@@ -137,44 +141,91 @@ const getBaseDateTime = () => {
   return { baseDate, baseTimeStr, kstTime };
 };
 
+const fetchShortTermItems = async (
+  nx: number,
+  ny: number,
+  baseDate: string,
+  baseTime: string,
+  signal?: AbortSignal,
+): Promise<ShortTermItem[] | null> => {
+  const shortEndPoint = process.env.WEATHER_SHORT_END_POINT;
+  const shortApiKey = process.env.WEATHER_SHORT_API_KRY; // Typo in env maintained
+  const url = `${shortEndPoint}/getVilageFcst?serviceKey=${shortApiKey}&pageNo=1&numOfRows=1000&dataType=JSON&base_date=${baseDate}&base_time=${baseTime}&nx=${nx}&ny=${ny}`;
+  const res = await fetch(url, { signal });
+  const data = await parseKmaJsonResponse<ShortTermItem>(res, "ShortTerm API");
+  if (!data) return null;
+
+  if (data.response?.header?.resultCode !== "00") {
+    throw new Error(`KMA API Error: ${data.response?.header?.resultMsg}`);
+  }
+
+  return data.response?.body?.items?.item || [];
+};
+
+const readDailyTemperatures = (items: ShortTermItem[], date: string): DailyTemperatures => {
+  const readTemperature = (category: "TMN" | "TMX"): number | null => {
+    const raw = items.find(
+      (item) => item.fcstDate === date && item.category === category,
+    )?.fcstValue;
+    const value = raw?.trim() ? Number(raw) : NaN;
+    return value > -100 && value < 100 ? value : null;
+  };
+
+  return { min: readTemperature("TMN"), max: readTemperature("TMX") };
+};
+
+const fetchArchivedTemperatures = async (
+  nx: number,
+  ny: number,
+  baseDate: string,
+  baseTime: string,
+  forecastDate: string,
+): Promise<DailyTemperatures | null> => {
+  try {
+    const items = await fetchShortTermItems(nx, ny, baseDate, baseTime, AbortSignal.timeout(5000));
+    return items ? readDailyTemperatures(items, forecastDate) : null;
+  } catch (error) {
+    console.error("ShortTerm API comparison error:", error);
+    return null;
+  }
+};
+
+const getTemperatureDifference = (current: number | null, previous: number | null): number | null =>
+  current !== null && previous !== null ? current - previous : null;
+
 export const getShortTermForecast = async (
   nx: number,
   ny: number,
+  comparisonTarget?: WeatherComparisonTarget,
 ): Promise<ShortTermForecastResult | null> => {
   try {
     const { baseDate, baseTimeStr, kstTime } = getBaseDateTime();
-    const shortEndPoint = process.env.WEATHER_SHORT_END_POINT;
-    const shortApiKey = process.env.WEATHER_SHORT_API_KRY; // Typo in env maintained
+    const items = await fetchShortTermItems(nx, ny, baseDate, baseTimeStr);
+    if (!items) return null;
 
-    const url = `${shortEndPoint}/getVilageFcst?serviceKey=${shortApiKey}&pageNo=1&numOfRows=1000&dataType=JSON&base_date=${baseDate}&base_time=${baseTimeStr}&nx=${nx}&ny=${ny}`;
+    const todayStr = formatKmaDate(kstTime);
+    const tomorrowStr = formatKmaDate(shiftDate(kstTime, 1));
+    const dayAfterStr = formatKmaDate(shiftDate(kstTime, 2));
+    const latestTodayTemperatures = readDailyTemperatures(items, todayStr);
+    const tomorrowTemperatures = readDailyTemperatures(items, tomorrowStr);
+    const previousDate = comparisonTarget === "today" ? shiftDate(kstTime, -1) : kstTime;
+    // The 05:00 issue can omit today's daily low, which the 02:00 issue includes.
+    const needsEarlierToday = comparisonTarget === "today"
+      && baseDate === todayStr && baseTimeStr > "0200"
+      && (latestTodayTemperatures.min === null || latestTodayTemperatures.max === null);
+    const [previousTemperatures, earlierTodayTemperatures] = await Promise.all([
+      // The 23:00 issue before the comparison date covers its full day.
+      comparisonTarget ? fetchArchivedTemperatures(
+        nx, ny, formatKmaDate(shiftDate(previousDate, -1)), "2300", formatKmaDate(previousDate),
+      ) : null,
+      needsEarlierToday ? fetchArchivedTemperatures(nx, ny, todayStr, "0200", todayStr) : null,
+    ]);
+    const todayTemperatures = {
+      min: latestTodayTemperatures.min ?? earlierTodayTemperatures?.min ?? null,
+      max: latestTodayTemperatures.max ?? earlierTodayTemperatures?.max ?? null,
+    };
 
-    const res = await fetch(url);
-    const data = await parseKmaJsonResponse<ShortTermItem>(
-      res,
-      "ShortTerm API",
-    );
-    if (!data) return null;
-
-    if (data.response?.header?.resultCode !== "00") {
-      throw new Error(`KMA API Error: ${data.response?.header?.resultMsg}`);
-    }
-
-    const items = data.response?.body?.items?.item || [];
-
-    // 날짜 문자열 생성 (YYYYMMDD)
-    const yyyymmdd = (d: Date) =>
-      `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-
-    const today = new Date(kstTime);
-    const tomorrow = new Date(kstTime);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const dayAfter = new Date(kstTime);
-    dayAfter.setDate(dayAfter.getDate() + 2);
-
-    const todayStr = yyyymmdd(today);
-    const tomorrowStr = yyyymmdd(tomorrow);
-    const dayAfterStr = yyyymmdd(dayAfter);
-    const currentHour = kstTime.getHours();
+    const currentHour = kstTime.getUTCHours();
     const currentHourStr = String(currentHour).padStart(2, "0") + "00";
 
     // 데이터 가공
@@ -304,14 +355,14 @@ export const getShortTermForecast = async (
       today: {
         date: todayStr,
         current: current,
-        min: todayMin === 100 ? null : todayMin,
-        max: todayMax === -100 ? null : todayMax,
+        min: todayTemperatures.min ?? (todayMin === 100 ? null : todayMin),
+        max: todayTemperatures.max ?? (todayMax === -100 ? null : todayMax),
         popMax: todayPops.length > 0 ? Math.max(...todayPops) : 0,
       },
       tomorrow: {
         date: tomorrowStr,
-        min: tomorrowMin === 100 ? null : tomorrowMin,
-        max: tomorrowMax === -100 ? null : tomorrowMax,
+        min: tomorrowTemperatures.min ?? (tomorrowMin === 100 ? null : tomorrowMin),
+        max: tomorrowTemperatures.max ?? (tomorrowMax === -100 ? null : tomorrowMax),
         sky: getDailyCondition(tomorrowSky, tomorrowPty),
         popMax: tomorrowPops.length > 0 ? Math.max(...tomorrowPops) : 0,
       },
@@ -323,6 +374,14 @@ export const getShortTermForecast = async (
         popMax: dayAfterPops.length > 0 ? Math.max(...dayAfterPops) : 0,
       },
     };
+
+    if (comparisonTarget && previousTemperatures) {
+      const temperatures = comparisonTarget === "today" ? todayTemperatures : tomorrowTemperatures;
+      result[comparisonTarget].temperatureChange = {
+        min: getTemperatureDifference(temperatures.min, previousTemperatures.min),
+        max: getTemperatureDifference(temperatures.max, previousTemperatures.max),
+      };
+    }
 
     return result;
   } catch (error) {

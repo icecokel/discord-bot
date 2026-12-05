@@ -233,6 +233,7 @@ export class PrivateScheduler {
       const weatherData = await getShortTermForecast(
         coordinates.nx,
         coordinates.ny,
+        target,
       );
       if (!weatherData) {
         return {

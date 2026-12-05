@@ -82,6 +82,7 @@ const forecast = {
     min: 20,
     max: 28,
     popMax: 20,
+    temperatureChange: { min: -1, max: 2 },
   },
   tomorrow: {
     date: "20260709",
@@ -89,6 +90,7 @@ const forecast = {
     max: 29,
     sky: "구름많음 🌥️",
     popMax: 30,
+    temperatureChange: { min: 1, max: 1 },
   },
   dayAfter: {
     date: "20260710",
@@ -242,9 +244,9 @@ describe("private scheduler morning briefing", () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith({
       allowedMentions: { parse: [] },
-      content: expect.stringContaining("서울 오늘 (7월 8일)"),
+      content: "🌤️ 서울 오늘(7/8) | 맑음 ☀️ · 강수 20% | 20~28° (어제 대비 +0.5°)",
     });
-    expect(send.mock.calls[0][0].content).not.toContain("서버 |");
+    expect(mockGetShortTermForecast).toHaveBeenCalledWith(63, 126, "today");
   });
 
   test("includes server status only when the server has a warning", async () => {
@@ -358,7 +360,7 @@ describe("private scheduler morning briefing", () => {
 
     expect(result.status).toBe("success");
     expect(send).toHaveBeenCalledWith(
-      { content: "🌙 서울 내일 (7월 9일) | 구름많음 🌥️ · 강수 30% | 21~29°", allowedMentions: { parse: [] } },
+      { content: "🌙 서울 내일(7/9) | 구름많음 🌥️ · 강수 30% | 21~29° (오늘 대비 +1°)", allowedMentions: { parse: [] } },
     );
   });
 
@@ -372,7 +374,7 @@ describe("private scheduler morning briefing", () => {
     const result = await scheduler.sendTomorrowWeatherDM();
 
     expect(result.status).toBe("success");
-    expect(mockGetShortTermForecast).toHaveBeenCalledWith(60, 123);
+    expect(mockGetShortTermForecast).toHaveBeenCalledWith(60, 123, "tomorrow");
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("안양 내일") }));
   });
 
@@ -712,7 +714,7 @@ describe("private scheduler morning briefing", () => {
       expect(send).toHaveBeenCalledTimes(1);
       const content = send.mock.calls[0][0].content;
       expect(content.startsWith("🌙 야간(23:00~06:00)에 쌓인 알림 1건\n\n🕐 02:30\n🚨 GitHub Actions 실패\n\n")).toBe(true);
-      expect(content).toContain("오늘의 브리핑");
+      expect(content).toContain("🌤️ 서울 오늘(7/8)");
       expect(loadNotificationQueue().entries).toEqual([]);
     } finally {
       process.env.NOTIFICATION_QUIET_HOURS = "off";

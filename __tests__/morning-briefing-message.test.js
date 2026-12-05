@@ -10,16 +10,15 @@ describe("morning briefing message", () => {
         "🖥️ 서버 | 정상",
       ),
     ).toBe(
-      "☀️ 좋은 아침입니다. 오늘의 브리핑입니다.\n" +
+      "☀️ 아침 브리핑\n" +
         "🌤️ 서울 오늘 | 맑음\n" +
         "🖥️ 서버 | 정상",
     );
   });
 
-  test("omits server health when there is no warning", () => {
+  test("returns one weather line when there are no warnings", () => {
     expect(buildMorningBriefingContent("🌤️ 서울 오늘 | 맑음")).toBe(
-      "☀️ 좋은 아침입니다. 오늘의 브리핑입니다.\n" +
-        "🌤️ 서울 오늘 | 맑음",
+      "🌤️ 서울 오늘 | 맑음",
     );
   });
 

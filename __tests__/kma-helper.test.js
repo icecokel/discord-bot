@@ -85,4 +85,66 @@ describe("kma helper short term forecast", () => {
 
     expect(forecast.tomorrow.sky).toBe("비 🌧️");
   });
+
+  test("compares today's daily low and high with yesterday across the KST year boundary", async () => {
+    jest.setSystemTime(new Date("2026-12-31T21:00:00Z")); // January 1, 06:00 KST
+    const fetch = jest.spyOn(global, "fetch")
+      .mockResolvedValueOnce(mockKmaResponse([
+        createItem("20270101", "1500", "TMX", 4),
+        createItem("20270101", "0600", "TMP", -2),
+      ]))
+      .mockResolvedValueOnce(mockKmaResponse([
+        createItem("20261231", "0600", "TMN", -1),
+        createItem("20261231", "1500", "TMX", 2),
+      ]))
+      .mockResolvedValueOnce(mockKmaResponse([
+        createItem("20270101", "0600", "TMN", -3),
+        createItem("20270101", "1500", "TMX", 3),
+      ]));
+
+    const forecast = await getShortTermForecast(60, 127, "today");
+
+    expect(fetch.mock.calls.map(([url]) => url.match(/base_date=(\d+)&base_time=(\d+)/).slice(1)))
+      .toEqual([["20270101", "0500"], ["20261230", "2300"], ["20270101", "0200"]]);
+    expect(forecast.today).toMatchObject({
+      min: -3,
+      max: 4,
+      temperatureChange: { min: -2, max: 2 },
+    });
+  });
+
+  test("compares tomorrow with today's daily values and skips a missing low", async () => {
+    jest.setSystemTime(new Date("2026-07-08T13:30:00Z")); // 22:30 KST
+    const fetch = jest.spyOn(global, "fetch")
+      .mockResolvedValueOnce(mockKmaResponse([
+        createItem("20260708", "2300", "TMP", 21),
+        createItem("20260709", "0600", "TMN", 20),
+        createItem("20260709", "1500", "TMX", 29),
+      ]))
+      .mockResolvedValueOnce(mockKmaResponse([
+        createItem("20260708", "0600", "TMN", ""),
+        createItem("20260708", "1500", "TMX", 29),
+        createItem("20260708", "0600", "TMP", 18),
+      ]));
+
+    const forecast = await getShortTermForecast(60, 127, "tomorrow");
+
+    expect(fetch.mock.calls[1][0]).toContain("base_date=20260707&base_time=2300");
+    expect(forecast.tomorrow.temperatureChange).toEqual({ min: null, max: 0 });
+  });
+
+  test("preserves the main forecast when the comparison request fails", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(global, "fetch")
+      .mockResolvedValueOnce(mockKmaResponse([
+        createItem("20260708", "0600", "TMN", 20),
+        createItem("20260708", "1500", "TMX", 29),
+      ]))
+      .mockRejectedValueOnce(new Error("KMA archive unavailable"));
+
+    const forecast = await getShortTermForecast(60, 127, "today");
+
+    expect(forecast.today).toMatchObject({ min: 20, max: 29 });
+    expect(forecast.today.temperatureChange).toBeUndefined();
+  });
 });

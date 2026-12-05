@@ -3,8 +3,10 @@ export const buildMorningBriefingContent = (
   serverHealthLine?: string,
   unavailableSections: string[] = [],
 ): string => {
+  if (!serverHealthLine && unavailableSections.length === 0) return weatherLine;
+
   const lines = [
-    "☀️ 좋은 아침입니다. 오늘의 브리핑입니다.",
+    "☀️ 아침 브리핑",
     weatherLine,
   ];
 
