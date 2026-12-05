@@ -9,12 +9,12 @@
 | 구분 | 설명 | 예 | 추가하는 곳 |
 | --- | --- | --- | --- |
 | Claude 도구 | Claude가 답변하면서 직접 호출해 데이터를 조회합니다. | Gmail 검색·읽기 | `src/core/ai/admin-ai-tools.ts`에 toolset 등록 |
-| 스케줄 | 정해진 시각에 스스로 실행하고 결과를 관리자 DM으로 보냅니다. | 아침 브리핑, 긱뉴스, 깃 트렌드, 날씨, 채용공고, X·GitHub Actions·Gmail 감시 | `src/core/scheduler/schedule-definitions.ts`와 `private-scheduler.ts` |
+| 스케줄 | 정해진 시각에 스스로 실행하고 결과를 관리자 DM으로 보냅니다. | 아침 브리핑, 깃 트렌드, 날씨, 채용공고, X·GitHub Actions·Gmail 감시 | `src/core/scheduler/schedule-definitions.ts`와 `private-scheduler.ts` |
 
 새 기능은 우선 Claude 도구로 노출하는 것을 기본으로 하고, 시간에 맞춰 알려야 하는 것만 스케줄로 둡니다. `/관리자 ...` 명령은 운영 점검과 수동 실행용으로 유지합니다.
 
 - 서버 채널과 일반 사용자 DM의 일반 기능 요청은 처리하지 않습니다.
-- 스케줄러는 봇 프로세스 안에서 아침 브리핑, 긱뉴스, 깃 트렌드, 내일 날씨, 신규 채용공고, VSCoke GitHub Actions 실패와 활성화된 X·Gmail 감시 알림을 관리자 DM으로 발송합니다.
+- 스케줄러는 봇 프로세스 안에서 아침 브리핑, 깃 트렌드, 내일 날씨, 신규 채용공고, VSCoke GitHub Actions 실패와 활성화된 X·Gmail 감시 알림을 관리자 DM으로 발송합니다.
 - 관리자 기능은 DM과 `ADMIN_ID` 조건을 확인한 뒤 실행합니다.
 - 관리자 DM의 prefix 없는 메시지는 운영 기본값에서 Claude API로 처리합니다. 최근 대화와 봇이 보낸 알림을 최대 40개, 40,000자까지 함께 전달하며 재시작해도 유지합니다.
 - `discord.js` 봇이 유일한 Discord gateway이고, Claude는 봇 프로세스 내부 provider로만 호출합니다.
@@ -28,7 +28,6 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 ### 스케줄러
 
 - 아침 브리핑: 매일 06:00 KST에 `ADMIN_ID` 관리자 DM으로 오늘 날씨를 보내고, 서버 디스크 사용률이 85% 이상이거나 여유 메모리가 10% 이하이거나 상태 확인에 실패했을 때 서버 상태를 함께 보냅니다. OCI에서는 Node.js의 `os.freemem()`과 `os.totalmem()`으로 여유 메모리 비율을 계산합니다.
-- 긱뉴스: 매일 07:50 KST에 `ADMIN_ID` 관리자 DM으로 긱뉴스 상단 기사 번역을 보냅니다.
 - 깃 트렌드: 매일 10:00 KST에 GitHub 트렌딩 Top 10을 기여 가능 여부와 한국어 한 줄 설명으로 보냅니다. 아래 [깃 트렌드](#깃-트렌드)를 참고하세요.
 - 내일 날씨: 매일 22:30 KST에 `ADMIN_ID` 운영자에게 내일 날씨를 보냅니다.
 - 채용공고: 매일 07:00, 13:00, 19:00 KST에 공식 채용 사이트를 확인하고 새 공고만 `ADMIN_ID` 관리자 DM으로 보냅니다.
@@ -53,7 +52,7 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - **X 감시:** 번역, 분할 발송 위치, 발송 메시지 ID 기록을 위해 자체 대기열을 유지하며, 큐를 거치지 않고 발송기가 같은 DM에 함께 실어 보냅니다. 시간 기준은 같습니다(23:00~06:00 수집만, 06:00부터 발송). 큐로 옮기는 작업은 다음 단계입니다.
 - 알림은 실제로 DM이 나간 뒤에 봇의 대화 기억에 들어갑니다.
 
-날씨 지역은 `WEATHER_ADMIN_REGION`을 우선 사용하고, 값이 없으면 운영자의 기존 `user-preferences.json` 지역 설정, 그마저 없으면 `서울`을 사용합니다. 긱뉴스는 이력 저장소를 사용합니다. 채용공고 감시는 처음 성공한 수집 결과를 기준선으로 저장하므로 배포 직후 기존 공고가 한꺼번에 발송되지 않습니다. 이후 처음 확인한 공고 ID만 알림을 보내며, 일부 회사 조회가 실패해도 다른 회사 수집은 계속합니다. 스케줄 실행 결과는 `schedule-run-history.json`에 성공, 일부 성공, 실패 상태와 최근 시각, 다음 실행 시각을 기록합니다. 같은 시각에 실행되는 작업은 내용을 모두 준비한 뒤 같은 수신자의 DM으로 합칩니다. 06:00에는 오늘 날씨와 티보 야간 업데이트를, 07:00·13:00·19:00에는 새 채용공고와 티보 업데이트를 함께 보냅니다. 내용이 길면 기존 본문 분할 단위를 유지하며 첫 메시지 이후에는 알림음을 억제합니다. 실제 발송은 해당 작업들의 수집·번역 완료 후이며, 실패하거나 보낼 내용이 없는 작업은 다른 알림을 막지 않습니다.
+날씨 지역은 `WEATHER_ADMIN_REGION`을 우선 사용하고, 값이 없으면 운영자의 기존 `user-preferences.json` 지역 설정, 그마저 없으면 `서울`을 사용합니다. 채용공고 감시는 처음 성공한 수집 결과를 기준선으로 저장하므로 배포 직후 기존 공고가 한꺼번에 발송되지 않습니다. 이후 처음 확인한 공고 ID만 알림을 보내며, 일부 회사 조회가 실패해도 다른 회사 수집은 계속합니다. 스케줄 실행 결과는 `schedule-run-history.json`에 성공, 일부 성공, 실패 상태와 최근 시각, 다음 실행 시각을 기록합니다. 같은 시각에 실행되는 작업은 내용을 모두 준비한 뒤 같은 수신자의 DM으로 합칩니다. 06:00에는 오늘 날씨와 티보 야간 업데이트를, 07:00·13:00·19:00에는 새 채용공고와 티보 업데이트를 함께 보냅니다. 내용이 길면 기존 본문 분할 단위를 유지하며 첫 메시지 이후에는 알림음을 억제합니다. 실제 발송은 해당 작업들의 수집·번역 완료 후이며, 실패하거나 보낼 내용이 없는 작업은 다른 알림을 막지 않습니다.
 
 채용공고는 공고 제목을 기준으로 **프론트엔드, 풀스택, AX 엔지니어, Product Engineer** 직군만 감시합니다. 백엔드만 명시된 공고와 다른 직군은 알림 및 채용공고 이력 비교 대상에서 제외하며, 기존 이력은 배포 후 회사별 첫 정상 수집에서 현재 필터에 맞게 정리합니다.
 
@@ -186,7 +185,7 @@ npm run check:x-profile -- --translate
 
 ### 상태 데이터
 
-운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `user-preferences.json`, `geek-news-history.json`, `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
+운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `user-preferences.json`, `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
 
 ### 관리자 명령어
 
@@ -222,7 +221,7 @@ npm run check:x-profile -- --translate
 
 #### 대화 기억
 
-- 관리자 DM마다 최근 대화(관리자 메시지와 봇의 최종 답변)와 봇이 그 DM에 보낸 알림(아침 브리핑, 긱뉴스, 채용공고, X·GitHub Actions·Gmail 알림, `/관리자 메일확인` 결과 등)을 시간순으로 기억합니다. 그래서 알림을 받은 뒤 "방금 온 메일 자세히 알려줘"처럼 이어서 물을 수 있습니다.
+- 관리자 DM마다 최근 대화(관리자 메시지와 봇의 최종 답변)와 봇이 그 DM에 보낸 알림(아침 브리핑, 깃 트렌드, 채용공고, X·GitHub Actions·Gmail 알림, `/관리자 메일확인` 결과 등)을 시간순으로 기억합니다. 그래서 알림을 받은 뒤 "방금 온 메일 자세히 알려줘"처럼 이어서 물을 수 있습니다.
 - 최대 40개 항목, 합계 40,000자까지 유지하고 넘치면 오래된 것부터 지웁니다. 한 항목이 6,000자를 넘으면 뒷부분을 생략합니다. 40,000자는 요청 한 번에 대략 3만 토큰입니다.
 - `dist/data/admin-conversation-history.json`에 저장하므로 재시작과 배포 후에도 유지됩니다. 파일이 손상되면 복구 사본을 남기고 빈 기억으로 시작하며, 답변은 계속합니다.
 - 도구 결과(메일 본문 등)와 예전 첨부 이미지는 저장하지 않습니다. 필요하면 봇이 다시 조회합니다.
@@ -282,7 +281,7 @@ npm run check:x-profile -- --translate
 
 기본 AI 공급자는 `AI_PROVIDER=claude`입니다. `AI_PROVIDER`가 비어 있거나 지원하지 않는 값이면 Claude로 시작합니다. 로컬 불릿 편집기의 공식 `@anthropic-ai/sdk` 연동 방식과 동일하게 `ANTHROPIC_API_KEY`를 서버에서만 사용하며, 기본 모델은 `claude-sonnet-5-5`, 제한 시간은 45초, SDK 자동 재시도는 0회입니다.
 
-긱뉴스 요약·번역과 X 감시 번역은 관리자 대화의 공급자 선택과 관계없이 Claude를 사용하며 JSON 스키마로 응답 형식을 제한합니다. 긱뉴스 실패는 관리자 embed에 사유를 표시하고, X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
+깃 트렌드 요약, 채용 메일 분류, X 감시 번역은 관리자 대화의 공급자 선택과 관계없이 Claude를 사용하며 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
 
 환경변수는 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-설정)에, 응답·오류·첨부 처리 방식은 [Claude provider 문서](documents/claude-api-provider.md)에 정리했습니다.
 
@@ -304,14 +303,13 @@ Codex/Hermes provider는 과거 운영 호환을 위해 남겼으며 `AI_PROVIDE
 | `src/core/ai/providers/claude-provider.ts` | Claude Messages API 공급자와 클라이언트 도구 호출 루프 |
 | `src/core/ai/providers/codex-provider.ts` | Legacy Codex app-server 공급자 |
 | `src/core/ai/providers/hermes-provider.ts` | Legacy Hermes CLI 공급자 |
-| `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/긱뉴스/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X·Gmail 감시 스케줄러 |
+| `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X·Gmail 감시 스케줄러 |
 | `src/utils/schedule-run-store.ts` | 스케줄 실행 결과 영속 저장소 |
 | `src/utils/notification-batch.ts` | 알림 제출(큐 등록)과 1분 단위 스케줄 묶음 실행 |
 | `src/utils/notification-queue-store.ts` | 알림 큐 영속 저장소(재시도·한도) |
 | `src/utils/notification-dispatcher.ts` | 큐를 비워 DM으로 묶어 보내는 발송기, 야간 홀드 |
 | `src/utils/quiet-hours.ts` | 야간 홀드 시간(23:00~06:00 KST) 판단 |
 | `src/utils/server-health.ts` | 브리핑용 서버 디스크·메모리 상태 수집 |
-| `src/features/daily_news/geek-news-service.ts` | 긱뉴스 조회, 번역, 이력 처리 |
 | `src/features/job-monitor/company-job-sources.ts` | 공식 채용 사이트 목록과 회사별 공고 수집기 |
 | `src/features/job-monitor/job-monitor-service.ts` | 신규 공고 비교와 기준선/알림 이력 처리 |
 | `src/utils/job-monitor-store.ts` | 회사별 확인 완료 공고 ID 영속 저장소 |

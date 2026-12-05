@@ -26,7 +26,6 @@
 - 최종 Discord 응답 전송은 봇이 담당하고, Codex에는 Discord 쓰기/삭제/관리 권한을 넘기지 않는다.
 - 관리자 DM 채널별 Codex thread를 유지해 이전 작업 맥락을 이어간다.
 - 기본 provider 실패 시 다른 AI로 자동 전환하지 않고 오류를 알린다.
-- 긱뉴스 AI 요약/번역처럼 운영상 AI 실패를 명시해야 하는 경로는 별도 정책을 적용한다.
 
 비목표:
 
@@ -106,7 +105,7 @@ value = codexThreadId
 
 `!코덱스 초기화`와 `!헤르메스 초기화`는 Codex thread 매핑, 관리자 대화 기억, legacy Hermes session 매핑을 함께 지운다.
 
-긱뉴스 요약·번역과 X 감시 번역처럼 일회성으로 호출하는 Codex 작업은 `ephemeral` thread를 사용한다. 이 작업은 Codex 대화 목록에 저장하지 않는다. `systemInstruction`과 JSON 출력 지시는 `thread/start`의 `developerInstructions`로 전달하고, 번역할 원문만 `turn/start`의 사용자 입력으로 전달한다.
+X 감시 번역처럼 일회성으로 호출하는 Codex 작업은 `ephemeral` thread를 사용한다. 이 작업은 Codex 대화 목록에 저장하지 않는다. `systemInstruction`과 JSON 출력 지시는 `thread/start`의 `developerInstructions`로 전달하고, 번역할 원문만 `turn/start`의 사용자 입력으로 전달한다.
 
 ## Provider 설정
 
@@ -145,8 +144,6 @@ Codex app-server가 프로젝트 파일을 조사해야 한다면 선택지가 �
 - child process exit
 
 `aiService`는 현재 provider 실패 시 다른 AI로 자동 전환하지 않고 오류를 전달한다. `/질문`처럼 단발 AI 명령도 같은 정책을 따른다.
-
-긱뉴스 요약/번역은 Codex 전용으로 운영한다. 실패하면 관리자 DM embed에 실패 사유를 보여준다.
 
 X 감시 번역도 Codex를 호출한다. 번역이 실패한 글은 원문만 전송하고 실패 사실을 표시한다.
 

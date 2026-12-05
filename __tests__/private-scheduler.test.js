@@ -9,9 +9,6 @@ jest.mock("../src/features/github-trending/github-trending-service", () => ({
 }));
 jest.mock("../src/features/x-monitor/x-monitor-service", () => ({ runXMonitor: (...args) => mockRunXMonitor(...args) }));
 const mockCronSchedule = jest.fn();
-const mockFetchFeaturedItemResult = jest.fn();
-const mockCreateEmbeds = jest.fn();
-const mockMarkItemAsSent = jest.fn();
 const mockGetShortTermForecast = jest.fn();
 const mockCollectServerHealth = jest.fn();
 const mockBuildServerHealthBriefingLine = jest.fn(
@@ -28,15 +25,6 @@ const mockGetUserRegion = jest.fn();
 
 jest.mock("node-cron", () => ({
   schedule: mockCronSchedule,
-}));
-
-jest.mock("../src/features/daily_news/geek-news-service", () => ({
-  __esModule: true,
-  default: {
-    fetchFeaturedItemResult: mockFetchFeaturedItemResult,
-    createEmbeds: mockCreateEmbeds,
-    markItemAsSent: mockMarkItemAsSent,
-  },
 }));
 
 jest.mock("../src/utils/kma-helper", () => ({
@@ -69,7 +57,6 @@ jest.mock("../src/features/job-monitor/job-notification-message", () => ({
 }));
 
 const {
-  GEEK_NEWS_SCHEDULE,
   GITHUB_ACTIONS_SCHEDULE,
   GITHUB_TRENDING_SCHEDULE,
   JOB_POSTINGS_SCHEDULE,
@@ -172,14 +159,6 @@ describe("private scheduler morning briefing", () => {
       memoryAvailablePercent: 70,
       warnings: [],
     });
-    mockFetchFeaturedItemResult.mockResolvedValue({
-      status: "ok",
-      item: {
-        title: "새 긱뉴스",
-        link: "https://news.hada.io/topic?id=1",
-      },
-    });
-    mockCreateEmbeds.mockReturnValue([{ title: "embed" }]);
     mockCheckForNewJobPostings.mockResolvedValue({
       newPostings: [],
       initializedCompanies: [],
@@ -249,7 +228,7 @@ describe("private scheduler morning briefing", () => {
     consoleError.mockRestore();
   });
 
-  test("sends weather without healthy server status or geek news", async () => {
+  test("sends weather without healthy server status", async () => {
     const send = jest.fn().mockResolvedValue(undefined);
     const scheduler = new PrivateScheduler({
       users: {
@@ -266,9 +245,6 @@ describe("private scheduler morning briefing", () => {
       content: expect.stringContaining("서울 오늘 (7월 8일)"),
     });
     expect(send.mock.calls[0][0].content).not.toContain("서버 |");
-    expect(mockFetchFeaturedItemResult).not.toHaveBeenCalled();
-    expect(mockCreateEmbeds).not.toHaveBeenCalled();
-    expect(mockMarkItemAsSent).not.toHaveBeenCalled();
   });
 
   test("includes server status only when the server has a warning", async () => {
@@ -308,78 +284,6 @@ describe("private scheduler morning briefing", () => {
     expect(send.mock.calls[0][0].content).toContain("일부 정보 확인 실패: 서버 메모리");
   });
 
-  test("sends geek news separately and marks the item as sent", async () => {
-    const send = jest.fn().mockResolvedValue(undefined);
-    const scheduler = new PrivateScheduler({
-      users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
-
-    const result = await scheduler.sendGeekNewsDM();
-
-    expect(result).toMatchObject({ status: "success" });
-    expect(send).toHaveBeenCalledWith({ embeds: [{ title: "embed" }], allowedMentions: { parse: [] } });
-    expect(mockMarkItemAsSent).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "새 긱뉴스" }),
-    );
-  });
-
-  test("reports failure when sent geek news history cannot be saved", async () => {
-    const send = jest.fn().mockResolvedValue(undefined);
-    mockMarkItemAsSent.mockImplementationOnce(() => {
-      throw new Error("긱뉴스 이력 저장에 실패했습니다.");
-    });
-    const scheduler = new PrivateScheduler({
-      users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
-
-    await expect(scheduler.sendGeekNewsDM()).resolves.toMatchObject({
-      status: "failure",
-      detail: expect.stringContaining("긱뉴스 이력 저장에 실패했습니다."),
-    });
-  });
-
-  test("reports partial success when the separate geek news lookup fails", async () => {
-    const send = jest.fn().mockResolvedValue(undefined);
-    mockFetchFeaturedItemResult.mockResolvedValue({
-      status: "fetch-failed",
-      item: null,
-      reason: "뉴스 조회 실패",
-    });
-    const scheduler = new PrivateScheduler({
-      users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
-
-    const result = await scheduler.sendGeekNewsDM();
-
-    expect(result).toMatchObject({ status: "partial" });
-    expect(mockCreateEmbeds).toHaveBeenCalledWith(null, {
-      fallbackDescription: "뉴스 조회 실패",
-    });
-    expect(mockMarkItemAsSent).not.toHaveBeenCalled();
-  });
-
-  test("records the scheduled geek news result in the execution ledger", async () => {
-    const send = jest.fn().mockResolvedValue(undefined);
-    const scheduler = new PrivateScheduler({
-      users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
-    scheduler.start();
-    const geekNewsCallback = mockCronSchedule.mock.calls.find(
-      ([expression]) => expression === "* * * * *",
-    )[1];
-
-    await geekNewsCallback({ date: new Date("2026-07-17T22:50:00Z") });
-
-    expect(mockRecordScheduleRunStart).toHaveBeenCalledWith(
-      GEEK_NEWS_SCHEDULE,
-    );
-    expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(
-      GEEK_NEWS_SCHEDULE,
-      "success",
-      expect.any(String),
-    );
-  });
-
   test("runs a job when its start cannot be recorded", async () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation();
     const scheduler = new PrivateScheduler({
@@ -389,13 +293,13 @@ describe("private scheduler morning briefing", () => {
     });
     scheduler.start();
     mockRecordScheduleRunStart.mockReturnValue(false);
-    const geekNewsCallback = mockCronSchedule.mock.calls.find(
+    const weatherCallback = mockCronSchedule.mock.calls.find(
       ([expression]) => expression === "* * * * *",
     )[1];
 
-    await geekNewsCallback({ date: new Date("2026-07-17T22:50:00Z") });
+    await weatherCallback({ date: new Date("2026-07-17T13:30:00Z") });
 
-    expect(mockFetchFeaturedItemResult).toHaveBeenCalled();
+    expect(mockGetShortTermForecast).toHaveBeenCalled();
     expect(mockRecordScheduleRunCompletion).toHaveBeenCalled();
     consoleError.mockRestore();
   });
@@ -408,15 +312,15 @@ describe("private scheduler morning briefing", () => {
     });
     scheduler.start();
     mockRecordScheduleRunCompletion.mockReturnValue(false);
-    const geekNewsCallback = mockCronSchedule.mock.calls.find(
+    const weatherCallback = mockCronSchedule.mock.calls.find(
       ([expression]) => expression === "* * * * *",
     )[1];
 
-    await geekNewsCallback({ date: new Date("2026-07-17T22:50:00Z") });
+    await weatherCallback({ date: new Date("2026-07-17T13:30:00Z") });
 
     expect(mockRecordScheduleRunFailure).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledWith(
-      "[PrivateScheduler] 긱뉴스 완료 기록 저장 실패",
+      "[PrivateScheduler] 내일 날씨 완료 기록 저장 실패",
     );
     consoleError.mockRestore();
   });
@@ -705,11 +609,11 @@ describe("private scheduler morning briefing", () => {
     mockRunXMonitor.mockReturnValue(new Promise(resolve => { release = resolve; }));
     const send = jest.fn();
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
-    const first = scheduler.runDueSchedules(new Date("2026-07-17T22:40:00Z"));
-    await scheduler.runDueSchedules(new Date("2026-07-17T22:40:00Z"));
-    await scheduler.runDueSchedules(new Date("2026-07-17T22:50:00Z"));
+    const first = scheduler.runDueSchedules(new Date("2026-07-17T13:20:00Z"));
+    await scheduler.runDueSchedules(new Date("2026-07-17T13:20:00Z"));
+    await scheduler.runDueSchedules(new Date("2026-07-17T13:30:00Z"));
     expect(mockRunXMonitor).toHaveBeenCalledTimes(1);
-    expect(mockFetchFeaturedItemResult).toHaveBeenCalledTimes(1);
+    expect(mockGetShortTermForecast).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
     release();
     await first;
@@ -860,7 +764,6 @@ describe("private scheduler morning briefing", () => {
     expect(GITHUB_TRENDING_SCHEDULE.cron).toBe("0 10 * * *");
     expect(GITHUB_ACTIONS_SCHEDULE.cron).toBe("*/10 * * * *");
     expect(GITHUB_ACTIONS_SCHEDULE.minutes).toEqual([0, 10, 20, 30, 40, 50]);
-    expect(GEEK_NEWS_SCHEDULE.cron).toBe("50 7 * * *");
     expect(TOMORROW_WEATHER_SCHEDULE.cron).toBe("30 22 * * *");
     expect(JOB_POSTINGS_SCHEDULE.cron).toBe("0 7,13,19 * * *");
   });

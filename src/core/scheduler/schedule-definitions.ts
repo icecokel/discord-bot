@@ -1,7 +1,6 @@
 export interface ScheduleDefinition {
   id:
     | "morning-briefing"
-    | "geek-news"
     | "tomorrow-weather"
     | "job-postings"
     | "x-profile"
@@ -23,15 +22,6 @@ export const MORNING_BRIEFING_SCHEDULE: ScheduleDefinition = {
   cron: "0 6 * * *",
   hour: 6,
   minute: 0,
-  timezone: "Asia/Seoul",
-};
-
-export const GEEK_NEWS_SCHEDULE: ScheduleDefinition = {
-  id: "geek-news",
-  label: "긱뉴스",
-  cron: "50 7 * * *",
-  hour: 7,
-  minute: 50,
   timezone: "Asia/Seoul",
 };
 
@@ -65,7 +55,6 @@ export const GITHUB_TRENDING_SCHEDULE: ScheduleDefinition = {
 
 export const SCHEDULE_DEFINITIONS: ScheduleDefinition[] = [
   MORNING_BRIEFING_SCHEDULE,
-  GEEK_NEWS_SCHEDULE,
   TOMORROW_WEATHER_SCHEDULE,
   JOB_POSTINGS_SCHEDULE,
 ];

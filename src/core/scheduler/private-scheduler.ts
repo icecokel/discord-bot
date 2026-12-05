@@ -12,7 +12,6 @@ import {
   buildTomorrowWeatherNotification,
 } from "../../features/tools/weather-notification-message";
 import { buildMorningBriefingContent } from "../../features/tools/morning-briefing-message";
-import geekNewsService from "../../features/daily_news/geek-news-service";
 import {
   checkForNewJobPostings,
   markJobPostingsAsNotified,
@@ -41,8 +40,6 @@ type ScheduleTaskResult = {
 };
 
 const DEFAULT_ADMIN_WEATHER_REGION = "서울";
-const GEEK_NEWS_FALLBACK_MESSAGE =
-  "긱뉴스 알림을 생성하지 못했습니다. 잠시 후 다시 시도해주세요.";
 
 const normalizeRegion = (region: string | undefined): string | null => {
   const trimmed = region?.trim();
@@ -130,7 +127,6 @@ export class PrivateScheduler {
         await this.runTrackedJob(definition, () => {
           switch (definition.id) {
             case "morning-briefing": return this.sendMorningBriefing(undefined, send);
-            case "geek-news": return this.sendGeekNewsDM(undefined, send);
             case "tomorrow-weather": return this.sendTomorrowWeatherDM(undefined, send);
             case "job-postings": return this.sendJobPostingNotifications(undefined, send);
             // 실패 알림도 큐에 쌓이고, 큐는 23:00~06:00에 홀드됐다가 06:00에 발송된다.
@@ -315,52 +311,6 @@ export class PrivateScheduler {
           details.length > 0
             ? details.join(" · ")
             : "오늘 날씨 전송 완료",
-      };
-    } catch (error) {
-      return {
-        status: "failure",
-        detail: `DM 전송 실패: ${getErrorMessage(error)}`,
-      };
-    }
-  }
-
-  public async sendGeekNewsDM(
-    ownerId: string | undefined = process.env.ADMIN_ID,
-    send: NotificationSender = this.notify,
-  ): Promise<ScheduleTaskResult> {
-    if (!ownerId) {
-      return { status: "failure", detail: "ADMIN_ID가 설정되지 않았습니다." };
-    }
-
-    const geekNewsResult = await geekNewsService
-      .fetchFeaturedItemResult()
-      .catch((error) => ({
-        status: "fetch-failed" as const,
-        item: null,
-        reason: getErrorMessage(error),
-      }));
-    const embeds = geekNewsResult.item
-      ? geekNewsService.createEmbeds(geekNewsResult.item)
-      : geekNewsService.createEmbeds(null, {
-          fallbackDescription:
-            geekNewsResult.reason || GEEK_NEWS_FALLBACK_MESSAGE,
-        });
-
-    try {
-      await send(ownerId, [{
-        embeds,
-        onSent: () => {
-          if (geekNewsResult.item) geekNewsService.markItemAsSent(geekNewsResult.item);
-        },
-      }]);
-
-      return {
-        status:
-          geekNewsResult.status === "fetch-failed" ? "partial" : "success",
-        detail:
-          geekNewsResult.status === "ok"
-            ? "긱뉴스 DM 전송 완료"
-            : geekNewsResult.reason || GEEK_NEWS_FALLBACK_MESSAGE,
       };
     } catch (error) {
       return {

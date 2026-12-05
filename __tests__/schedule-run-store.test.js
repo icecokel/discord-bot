@@ -71,7 +71,7 @@ describe("schedule run store", () => {
     recordScheduleRunCompletion(
       MORNING_BRIEFING_SCHEDULE,
       "partial",
-      "긱뉴스 조회 실패",
+      "서버 상태 확인 실패",
       completed,
     );
 
@@ -83,7 +83,7 @@ describe("schedule run store", () => {
         lastCompletedAt: completed.toISOString(),
         lastSuccessAt: completed.toISOString(),
         nextRunAt: "2026-07-18T21:00:00.000Z",
-        detail: "긱뉴스 조회 실패",
+        detail: "서버 상태 확인 실패",
       }),
     ]);
   });
