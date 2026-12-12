@@ -1,6 +1,6 @@
 const { handleCommand } = require("../src/core/command-handler");
 
-const createMessage = (content = "!헤르메스") => ({
+const createMessage = (content = "!클로드") => ({
   content,
   author: {
     id: "owner-id",
@@ -21,16 +21,16 @@ describe("command handler", () => {
     const execute = jest.fn();
     const commands = new Map([
       [
-        "헤르메스",
+        "클로드",
         {
-          name: "헤르메스",
-          keywords: ["헤르메스", "hermes"],
+          name: "클로드",
+          keywords: ["클로드", "claude"],
           execute,
         },
       ],
     ]);
 
-    const handled = await handleCommand(createMessage("!헤르메스"), commands);
+    const handled = await handleCommand(createMessage("!클로드"), commands);
 
     expect(handled).toBe(true);
     expect(execute).toHaveBeenCalledWith(expect.any(Object), []);
@@ -39,14 +39,14 @@ describe("command handler", () => {
   test("propagates a failed error reply to the client error boundary", async () => {
     const executionError = new Error("command failed");
     const replyError = new Error("reply failed");
-    const message = createMessage("!헤르메스");
+    const message = createMessage("!클로드");
     message.reply.mockRejectedValue(replyError);
     const commands = new Map([
       [
-        "헤르메스",
+        "클로드",
         {
-          name: "헤르메스",
-          keywords: ["헤르메스"],
+          name: "클로드",
+          keywords: ["클로드"],
           execute: jest.fn().mockRejectedValue(executionError),
         },
       ],
@@ -63,8 +63,8 @@ describe("command handler", () => {
     const names = commands.map((command) => command.name);
     const keywords = commands.flatMap((command) => command.keywords || []);
 
-    expect(names).toEqual(["클로드", "코덱스", "헤르메스"]);
-    expect(keywords).toEqual(["클로드", "claude", "코덱스", "codex", "헤르메스", "hermes"]);
+    expect(names).toEqual(["클로드"]);
+    expect(keywords).toEqual(["클로드", "claude"]);
   });
 
   test("does not register removed public commands", () => {

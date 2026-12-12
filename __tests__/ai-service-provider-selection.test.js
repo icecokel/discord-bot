@@ -5,36 +5,15 @@ jest.mock("../src/core/ai/providers/claude-provider", () => ({
   ClaudeProvider: mockClaudeProvider,
 }));
 
-const mockCodexGenerateText = jest.fn();
-const mockHermesGenerateText = jest.fn();
-const mockCodexShutdown = jest.fn();
-const mockCodexProvider = jest.fn();
-const mockHermesProvider = jest.fn();
-
-jest.mock("../src/core/ai/providers/codex-provider", () => ({
-  CodexProvider: mockCodexProvider,
-}));
-
-jest.mock("../src/core/ai/providers/hermes-provider", () => ({
-  HermesProvider: mockHermesProvider,
-}));
-
 const loadAiService = () => require("../src/core/ai/ai-service").default;
 
-describe("AIService provider selection", () => {
+describe("AIService (Claude only)", () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
     jest.resetModules();
     jest.resetAllMocks();
     mockClaudeProvider.mockImplementation(() => ({ generateText: mockClaudeGenerateText }));
-    mockCodexProvider.mockImplementation(() => ({
-      generateText: mockCodexGenerateText,
-      shutdown: mockCodexShutdown,
-    }));
-    mockHermesProvider.mockImplementation(() => ({
-      generateText: mockHermesGenerateText,
-    }));
     process.env = { ...originalEnv };
     delete process.env.AI_PROVIDER;
   });
@@ -43,126 +22,42 @@ describe("AIService provider selection", () => {
     process.env = originalEnv;
   });
 
-  test("defaults to Claude when AI_PROVIDER is not set", async () => {
+  test("answers with Claude", async () => {
     mockClaudeGenerateText.mockResolvedValueOnce("claude response");
-    const AIService = loadAiService();
-    const service = new AIService();
+    const service = new (loadAiService())();
 
-    await expect(service.generateText("prompt")).resolves.toBe(
-      "claude response",
-    );
+    await expect(service.generateText("prompt", { model: "m" })).resolves.toBe("claude response");
     expect(service.getProviderStatus()).toEqual({ providerName: "claude" });
+    expect(mockClaudeGenerateText).toHaveBeenCalledWith("prompt", { model: "m" });
+  });
+
+  test.each(["codex", "hermes", "anything"])("ignores a leftover AI_PROVIDER=%s (only Claude exists)", async (value) => {
+    process.env.AI_PROVIDER = value;
+    mockClaudeGenerateText.mockResolvedValueOnce("claude response");
+    const service = new (loadAiService())();
+
+    expect(service.getProviderStatus()).toEqual({ providerName: "claude" });
+    await expect(service.generateTextWithProvider("prompt")).resolves.toEqual({
+      providerName: "claude", text: "claude response", usedFallback: false,
+    });
+  });
+
+  test("one-off calls go to Claude with the given options", async () => {
+    mockClaudeGenerateText.mockResolvedValueOnce("{\"ok\":true}");
+    const service = new (loadAiService())();
+    const options = { responseMimeType: "application/json" };
+
+    await expect(service.generateTextWithProviderOnly("claude", "prompt", options)).resolves.toEqual({
+      providerName: "claude", text: "{\"ok\":true}", usedFallback: false,
+    });
+    expect(mockClaudeGenerateText).toHaveBeenCalledWith("prompt", options);
+  });
+
+  test("propagates Claude failures without switching providers", async () => {
+    mockClaudeGenerateText.mockRejectedValueOnce(new Error("Claude 응답 시간이 초과되었습니다."));
+    const service = new (loadAiService())();
+
+    await expect(service.generateText("prompt")).rejects.toThrow("시간이 초과");
     expect(mockClaudeProvider).toHaveBeenCalledTimes(1);
-    expect(mockCodexProvider).not.toHaveBeenCalled();
-    expect(mockHermesProvider).not.toHaveBeenCalled();
-  });
-
-  test("uses explicitly configured Claude without starting a CLI provider", async () => {
-    process.env.AI_PROVIDER = " CLAUDE ";
-    mockClaudeGenerateText.mockResolvedValueOnce("claude response");
-    const AIService = loadAiService();
-    const service = new AIService();
-    await expect(service.generateText("prompt")).resolves.toBe("claude response");
-    expect(mockCodexProvider).not.toHaveBeenCalled();
-    expect(mockHermesProvider).not.toHaveBeenCalled();
-  });
-
-  test("uses Hermes only when explicitly configured", async () => {
-    process.env.AI_PROVIDER = " HERMES ";
-    mockHermesGenerateText.mockResolvedValueOnce("hermes response");
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    await expect(service.generateText("prompt")).resolves.toBe(
-      "hermes response",
-    );
-    expect(service.getProviderStatus()).toEqual({ providerName: "hermes" });
-  });
-
-  test("uses Claude for unsupported provider names", async () => {
-    process.env.AI_PROVIDER = "unknown";
-    mockClaudeGenerateText.mockResolvedValueOnce("claude response");
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    await expect(service.generateText("prompt")).resolves.toBe(
-      "claude response",
-    );
-    expect(mockHermesProvider).not.toHaveBeenCalled();
-  });
-
-  test("retries a failed Hermes session as one-shot", async () => {
-    process.env.AI_PROVIDER = "hermes";
-    mockHermesGenerateText
-      .mockRejectedValueOnce(new Error("session failed"))
-      .mockResolvedValueOnce("one-shot response");
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    await expect(
-      service.generateTextWithProvider("prompt", {
-        hermesSessionName: "session",
-        model: "test",
-      }),
-    ).resolves.toEqual({
-      providerName: "hermes",
-      text: "one-shot response",
-      usedFallback: true,
-    });
-    expect(mockHermesGenerateText).toHaveBeenNthCalledWith(2, "prompt", {
-      model: "test",
-    });
-  });
-
-  test("does not switch providers when Claude fails", async () => {
-    const error = new Error("claude failed");
-    mockClaudeGenerateText.mockRejectedValueOnce(error);
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    await expect(service.generateText("prompt")).rejects.toThrow(error);
-    expect(mockHermesProvider).not.toHaveBeenCalled();
-  });
-
-  test("shuts down the previous Codex provider when reconfigured", () => {
-    process.env.AI_PROVIDER = "codex";
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    service.setPrimaryProvider("hermes");
-
-    expect(mockCodexProvider).toHaveBeenCalledTimes(1);
-    expect(mockHermesProvider).toHaveBeenCalledTimes(1);
-    expect(mockCodexShutdown).toHaveBeenCalledTimes(1);
-  });
-
-  test("shuts down a provider-only Codex client after generation", async () => {
-    mockCodexGenerateText.mockResolvedValueOnce("codex response");
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    await expect(
-      service.generateTextWithProviderOnly("codex", "prompt"),
-    ).resolves.toEqual({
-      providerName: "codex",
-      text: "codex response",
-      usedFallback: false,
-    });
-    expect(mockCodexProvider).toHaveBeenCalledTimes(1);
-    expect(mockCodexGenerateText).toHaveBeenCalledWith("prompt", {
-      codexEphemeral: true,
-    });
-    expect(mockCodexShutdown).toHaveBeenCalledTimes(1);
-  });
-
-  test("shuts down a provider-only Codex client after failure", async () => {
-    mockCodexGenerateText.mockRejectedValueOnce(new Error("codex failed"));
-    const AIService = loadAiService();
-    const service = new AIService();
-
-    await expect(
-      service.generateTextWithProviderOnly("codex", "prompt"),
-    ).rejects.toThrow("codex failed");
-    expect(mockCodexShutdown).toHaveBeenCalledTimes(1);
   });
 });

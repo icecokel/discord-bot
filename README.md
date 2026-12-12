@@ -215,7 +215,6 @@ npm run check:x-profile -- --translate
 | `!클로드 상태` | 현재 AI 공급자를 확인합니다. |
 | `!클로드 켜기` | primary AI 공급자를 Claude로 바꿉니다. |
 | `!클로드 초기화` | 현재 채널의 관리자 대화 기억과 legacy 세션 매핑을 초기화합니다. |
-| `!코덱스 ...`, `!헤르메스 ...` | 기존 명령어를 위한 Claude 제어 호환 alias입니다. |
 
 관리자 DM의 일반 메시지는 Claude API에 전달합니다. 대화 기억과 지원되는 첨부 이미지를 사용하며, Claude API 경로에는 웹 검색, 브라우저, 터미널, 서버·로컬 파일 접근 도구를 제공하지 않습니다. 예외는 아래의 Gmail 읽기 도구입니다.
 
@@ -275,17 +274,16 @@ npm run check:x-profile -- --translate
 | 관리자 명령어 | 불가 | 가능 | `ADMIN_ID` |
 | 관리자 AI 대화 | 불가 | 가능 | `ADMIN_ID` |
 | `!클로드` 제어 | 가능 | 가능 | `ADMIN_ID` |
-| `!코덱스`, `!헤르메스` 호환 alias | 가능 | 가능 | `ADMIN_ID` |
 
 ## AI 공급자
 
-기본 AI 공급자는 `AI_PROVIDER=claude`입니다. `AI_PROVIDER`가 비어 있거나 지원하지 않는 값이면 Claude로 시작합니다. 로컬 불릿 편집기의 공식 `@anthropic-ai/sdk` 연동 방식과 동일하게 `ANTHROPIC_API_KEY`를 서버에서만 사용하며, 기본 모델은 `claude-sonnet-5-5`, 제한 시간은 45초, SDK 자동 재시도는 0회입니다.
+AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anthropic-ai/sdk` 연동 방식과 동일하게 `ANTHROPIC_API_KEY`를 서버에서만 사용하며, 기본 모델은 `claude-sonnet-5-5`, 제한 시간은 45초, SDK 자동 재시도는 0회입니다.
 
 깃 트렌드 요약, 채용 메일 분류, X 감시 번역은 관리자 대화의 공급자 선택과 관계없이 Claude를 사용하며 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
 
 환경변수는 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-설정)에, 응답·오류·첨부 처리 방식은 [Claude provider 문서](documents/claude-api-provider.md)에 정리했습니다.
 
-Codex/Hermes provider는 과거 운영 호환을 위해 남겼으며 `AI_PROVIDER=codex` 또는 `AI_PROVIDER=hermes`로 명시한 경우에만 관리자 AI 경로에서 사용합니다. `!코덱스`와 `!헤르메스` 명령은 Claude 제어 alias입니다. [Codex 문서](documents/codex-app-server-provider.md)와 [Hermes 문서](documents/hermes-agent-goal.md)는 legacy 참고 자료입니다.
+예전에 쓰던 Codex·Hermes 공급자와 `!코덱스`·`!헤르메스` 명령은 제거했습니다. `AI_PROVIDER`는 더 이상 읽지 않으며, 어떤 값이 남아 있어도 Claude를 사용합니다.
 
 ## 동작 구조
 
@@ -301,8 +299,6 @@ Codex/Hermes provider는 과거 운영 호환을 위해 남겼으며 `AI_PROVIDE
 | `src/core/admin-conversation-context-store.ts` | 관리자 DM 대화·알림 기억 영속 저장소 |
 | `src/core/ai/ai-service.ts` | Claude 및 legacy 공급자 선택 |
 | `src/core/ai/providers/claude-provider.ts` | Claude Messages API 공급자와 클라이언트 도구 호출 루프 |
-| `src/core/ai/providers/codex-provider.ts` | Legacy Codex app-server 공급자 |
-| `src/core/ai/providers/hermes-provider.ts` | Legacy Hermes CLI 공급자 |
 | `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X·Gmail 감시 스케줄러 |
 | `src/utils/schedule-run-store.ts` | 스케줄 실행 결과 영속 저장소 |
 | `src/utils/notification-batch.ts` | 알림 제출(큐 등록)과 1분 단위 스케줄 묶음 실행 |
@@ -383,10 +379,8 @@ Dependabot이 매주 루트 npm 의존성을 확인해 업데이트 PR을 만듭
 ## 문서
 
 - `documents/claude-api-provider.md`: Claude API 연동과 오류 처리 기준
-- `documents/codex-app-server-provider.md`: legacy Codex app-server 연동 참고
-- `documents/hermes-agent-goal.md`: legacy Hermes provider와 `!헤르메스` 호환 alias 기준
 - `documents/natural-language-ai-concept.md`: 관리자 AI 중심 컨셉
 - `documents/ai-guidelines.md`: AI 사용 지침
 - `documents/mac-mini-deployment.md`: Mac에서 OCI로의 전환과 운영 서버 가이드
 - `documents/discord-bot-infra-diagram-vertical.svg`: 이전 icenux 배포·런타임 구조 다이어그램
-- `docs/superpowers/plans/2026-06-03-hermes-codex-oauth-integration.md`: 완료된 legacy Hermes 통합 계획
+- `docs/superpowers/plans/2026-06-03-hermes-codex-oauth-integration.md`: 과거 Hermes·Codex 통합 계획(두 공급자 모두 제거됨)

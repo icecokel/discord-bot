@@ -1,23 +1,16 @@
 const mockGetProviderStatus = jest.fn();
 const mockSetPrimaryProvider = jest.fn();
-const mockClearCodexThread = jest.fn();
 const mockClearAdminConversationContext = jest.fn();
-const mockResetHermesSession = jest.fn();
 
 jest.mock("../src/core/ai", () => ({
   aiService: {
     getProviderStatus: mockGetProviderStatus,
     setPrimaryProvider: mockSetPrimaryProvider,
-    clearCodexThread: mockClearCodexThread,
   },
 }));
 
 jest.mock("../src/core/admin-conversation-context-store", () => ({
   clearAdminConversationContext: mockClearAdminConversationContext,
-}));
-
-jest.mock("../src/core/hermes-session-store", () => ({
-  resetHermesSession: mockResetHermesSession,
 }));
 
 const command = require("../src/features/tools/commands/claude").default;
@@ -86,8 +79,6 @@ describe("claude command", () => {
       "owner-id",
       "channel-id",
     );
-    expect(mockClearCodexThread).toHaveBeenCalledWith("owner-id", "channel-id");
-    expect(mockResetHermesSession).toHaveBeenCalledWith("owner-id", "channel-id");
     expect(message.reply).toHaveBeenCalledWith(
       "✅ 현재 채널의 Claude 관리자 대화 기억을 초기화했습니다.",
     );

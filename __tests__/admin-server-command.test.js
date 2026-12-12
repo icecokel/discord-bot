@@ -20,11 +20,6 @@ describe("admin server command", () => {
     AI_PROVIDER: process.env.AI_PROVIDER,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     CLAUDE_MODEL: process.env.CLAUDE_MODEL,
-    CODEX_BIN: process.env.CODEX_BIN,
-    CODEX_WORKDIR: process.env.CODEX_WORKDIR,
-    CODEX_MODEL: process.env.CODEX_MODEL,
-    CODEX_SANDBOX: process.env.CODEX_SANDBOX,
-    CODEX_APPROVAL_POLICY: process.env.CODEX_APPROVAL_POLICY,
     PROCESS_MANAGER: process.env.PROCESS_MANAGER,
   };
 
@@ -60,30 +55,17 @@ describe("admin server command", () => {
     process.env.DISCORD_BOT_TOKEN = "secret-token";
     process.env.ANTHROPIC_API_KEY = "secret-anthropic-key";
     process.env.CLAUDE_MODEL = "claude-sonnet-5-5";
-    process.env.CODEX_BIN = "/opt/codex/bin/codex";
-    process.env.CODEX_WORKDIR = "/srv/discord-bot";
-    process.env.CODEX_MODEL = "gpt-5";
-    process.env.CODEX_SANDBOX = "read-only";
-    process.env.CODEX_APPROVAL_POLICY = "never";
-    process.env.AI_PROVIDER = "codex";
 
     const summary = redactEnvSummary();
 
-    expect(summary).toContain("AI_PROVIDER=codex");
     expect(summary).toContain("ANTHROPIC_API_KEY_SET=true");
     expect(summary).toContain("CLAUDE_MODEL=claude-sonnet-5-5");
     expect(summary).not.toContain("secret-anthropic-key");
-    expect(summary).toContain("CODEX_MODEL=gpt-5");
-    expect(summary).toContain("CODEX_SANDBOX=read-only");
-    expect(summary).toContain("CODEX_APPROVAL_POLICY=never");
-    expect(summary).toContain("CODEX_BIN_SET=true");
-    expect(summary).toContain("CODEX_WORKDIR_SET=true");
+    expect(summary).not.toMatch(/CODEX/);
     expect(summary).toContain("ADMIN_ID_SET=true");
     expect(summary).toContain("DISCORD_TOKEN_SET=true");
     expect(summary).not.toContain("123456789");
     expect(summary).not.toContain("secret-token");
-    expect(summary).not.toContain("/opt/codex/bin/codex");
-    expect(summary).not.toContain("/srv/discord-bot");
   });
 
   test("formats only the discord-bot PM2 process", () => {
