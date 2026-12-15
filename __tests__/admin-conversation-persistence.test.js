@@ -48,6 +48,6 @@ describe("admin conversation persistence", () => {
       null,
     ] } } };
     store.resetAdminConversationCacheForTest();
-    expect(store.getAdminConversationTurns("owner", "dm")).toEqual([{ user: "ok", assistant: "ok" }]);
+    expect(store.getAdminConversationEntries("owner", "dm")).toEqual([expect.objectContaining({ user: "ok", assistant: "ok" })]);
   });
 });

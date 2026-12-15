@@ -80,11 +80,6 @@ export const buildJobPostingNotificationChunks = (
     "💼 **새 채용공고 (계속)**",
   );
 
-export const buildJobPostingNotificationMessages = (
-  postings: JobPosting[],
-): string[] =>
-  buildJobPostingNotificationChunks(postings).map(({ content }) => content);
-
 export const buildCurrentJobPostingMessages = (
   postings: JobPosting[],
 ): string[] =>

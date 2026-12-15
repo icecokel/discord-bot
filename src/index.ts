@@ -13,11 +13,7 @@ import { handleNaturalLanguageMessage } from "./core/natural-language-router";
 
 // 관리자 명령어 모듈 로드 (자동 등록)
 import "./features/admin/commands/admin-data";
-import "./features/admin/commands/admin-log";
-import "./features/admin/commands/admin-notice";
-import "./features/admin/commands/admin-reset";
 import "./features/admin/commands/admin-ai";
-import "./features/admin/commands/admin-news";
 import "./features/admin/commands/admin-help";
 import "./features/admin/commands/admin-server";
 import "./features/admin/commands/admin-schedule";
@@ -54,13 +50,13 @@ client.on("error", (error) => {
 client.once("clientReady", async () => {
   console.log(`Logged in as ${client.user?.tag}!`);
 
-  // 스케줄러 초기화 (아침 브리핑, 내일 날씨, 채용공고, X·Gmail 감시)
+  // 스케줄러 초기화 (아침 브리핑, 내일 날씨, 채용공고, X·Gmail 감시, 링크드인 정리)
   initializeSchedulers(client);
   await notifyServerReady(client);
 });
 
 client.on("messageCreate", async (message: Message) => {
-  if (!shouldProcessMessage(message, process.env.ADMIN_ID)) return;
+  if (!shouldProcessMessage(message)) return;
 
   // 관리자 DM 명령어 우선 처리
   if (await handleAdminCommand(message)) return;

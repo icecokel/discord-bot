@@ -80,7 +80,6 @@ const isSameTarget = (state: GmailMonitorState, config: GmailConfig): boolean =>
   state.query === config.query;
 
 const checkGmail = async (
-  client: Client,
   ownerId: string,
   config: GmailConfig,
   now: () => Date,
@@ -200,7 +199,6 @@ export const runGmailMonitor = async (
   let result: GmailMonitorResult;
   try {
     result = await checkGmail(
-      client,
       ownerId,
       config,
       now,

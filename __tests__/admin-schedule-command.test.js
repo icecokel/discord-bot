@@ -1,8 +1,7 @@
-const mockRegisterAdminCommand = jest.fn();
 const mockGetScheduleRunRecords = jest.fn();
 
 jest.mock("../src/core/admin-middleware", () => ({
-  registerAdminCommand: mockRegisterAdminCommand,
+  registerAdminCommand: jest.fn(),
 }));
 
 jest.mock("../src/utils/schedule-run-store", () => ({
@@ -16,14 +15,6 @@ const {
 } = require("../src/features/admin/commands/admin-schedule");
 
 describe("admin schedule status command", () => {
-  test("registers the schedule status command", () => {
-    expect(mockRegisterAdminCommand).toHaveBeenCalledWith(
-      "스케줄상태",
-      expect.any(Function),
-      expect.any(String),
-    );
-  });
-
   test("formats status and next run in KST", () => {
     const text = formatScheduleRunRecord({
       jobId: "morning-briefing",

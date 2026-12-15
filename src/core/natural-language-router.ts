@@ -137,16 +137,16 @@ const answerWithAdminAi = async (
     : basePrompt;
 
   const answerPromise = (async (): Promise<string> => {
-    const result = await aiService.generateTextWithProvider(prompt, {
+    const answer = await aiService.generateText(prompt, {
       imageUrls: getDiscordImageUrls(message),
       ...buildClaudeAdminOptions(),
     });
 
     appendAdminConversationTurn(message.author.id, message.channel.id, {
       user: userMessage,
-      assistant: result.text,
+      assistant: answer,
     });
-    return `${ANSWER_PREFIX}${result.text}`;
+    return `${ANSWER_PREFIX}${answer}`;
   })();
 
   let backgroundNoticeTimer: NodeJS.Timeout | undefined;

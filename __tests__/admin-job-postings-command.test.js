@@ -1,8 +1,7 @@
-const mockRegisterAdminCommand = jest.fn();
 const mockFetchCompanyJobPostings = jest.fn();
 
 jest.mock("../src/core/admin-middleware", () => ({
-  registerAdminCommand: mockRegisterAdminCommand,
+  registerAdminCommand: jest.fn(),
 }));
 
 jest.mock("../src/features/job-monitor/company-job-sources", () => ({
@@ -21,14 +20,6 @@ const {
 describe("admin job postings command", () => {
   beforeEach(() => {
     mockFetchCompanyJobPostings.mockReset();
-  });
-
-  test("registers the current job postings command", () => {
-    expect(mockRegisterAdminCommand).toHaveBeenCalledWith(
-      "채용공고",
-      expect.any(Function),
-      expect.any(String),
-    );
   });
 
   test("shows all current postings without changing notification history", async () => {

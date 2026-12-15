@@ -68,7 +68,7 @@ export const analyzeLinkedInMails = async (
   const knownRefs = new Set(
     mails.flatMap(({ body }) => [...body.matchAll(/\[((?:job:|post:[a-zA-Z]+:)\d+)\]/g)].map((match) => match[1])),
   );
-  const result = await aiService.generateTextWithProviderOnly("claude", JSON.stringify({ mails }), {
+  const result = await aiService.generateText(JSON.stringify({ mails }), {
     systemInstruction: [
       "You turn one day of LinkedIn notification mail into a short digest for a Korean frontend-focused full-stack",
       "developer who is job hunting. References like [job:123] and [post:activity:456] follow the item they belong to.",
@@ -101,7 +101,7 @@ export const analyzeLinkedInMails = async (
     config: { maxOutputTokens: 6000 },
   });
 
-  const parsed = JSON.parse(result.text) as Record<"mails" | "replies" | "jobs" | "posts", Record<string, unknown>[]>;
+  const parsed = JSON.parse(result) as Record<"mails" | "replies" | "jobs" | "posts", Record<string, unknown>[]>;
   if (![parsed.mails, parsed.replies, parsed.jobs, parsed.posts].every(Array.isArray)) {
     throw new Error("Claude 링크드인 정리 응답 형식이 올바르지 않습니다.");
   }

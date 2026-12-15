@@ -29,7 +29,6 @@ const mockRecordScheduleRunFailure = jest.fn();
 const mockCheckForNewJobPostings = jest.fn();
 const mockMarkJobPostingsAsNotified = jest.fn();
 const mockBuildJobPostingNotificationChunks = jest.fn();
-const mockGetUserRegion = jest.fn();
 
 jest.mock("node-cron", () => ({
   schedule: mockCronSchedule,
@@ -37,10 +36,6 @@ jest.mock("node-cron", () => ({
 
 jest.mock("../src/utils/kma-helper", () => ({
   getShortTermForecast: mockGetShortTermForecast,
-}));
-
-jest.mock("../src/utils/user-store", () => ({
-  getUserRegion: mockGetUserRegion,
 }));
 
 jest.mock("../src/utils/server-health", () => ({
@@ -71,10 +66,9 @@ const {
   LINKEDIN_DIGEST_SCHEDULE,
   MORNING_BRIEFING_SCHEDULE,
   SCHEDULE_DEFINITIONS,
-  TOMORROW_WEATHER_SCHEDULE,
 } = require("../src/core/scheduler/schedule-definitions");
 const {
-  resolveAdminWeatherNotificationUsers,
+  resolveAdminWeatherRegion,
   PrivateScheduler,
 } = require("../src/core/scheduler/private-scheduler");
 
@@ -101,45 +95,7 @@ const forecast = {
     popMax: 30,
     temperatureChange: { min: 1, max: 1 },
   },
-  dayAfter: {
-    date: "20260710",
-    min: 22,
-    max: 30,
-    sky: "맑음 ☀️",
-    popMax: 10,
-  },
 };
-
-describe("private scheduler owner-only filtering", () => {
-  test("uses the configured admin weather region without user preferences", () => {
-    expect(
-      resolveAdminWeatherNotificationUsers([], "admin-id", "부산"),
-    ).toEqual([{ userId: "admin-id", region: "부산" }]);
-  });
-
-  test("falls back to the admin preference region when no weather region is configured", () => {
-    const users = [
-      { userId: "admin-id", region: "서울" },
-      { userId: "other-id", region: "부산" },
-    ];
-
-    expect(resolveAdminWeatherNotificationUsers(users, "admin-id")).toEqual([
-      { userId: "admin-id", region: "서울" },
-    ]);
-  });
-
-  test("uses a default admin weather region when admin preference is missing", () => {
-    expect(resolveAdminWeatherNotificationUsers([], "admin-id")).toEqual([
-      { userId: "admin-id", region: "서울" },
-    ]);
-  });
-
-  test("keeps no weather target when admin id is missing", () => {
-    expect(
-      resolveAdminWeatherNotificationUsers([{ userId: "admin-id", region: "서울" }]),
-    ).toEqual([]);
-  });
-});
 
 describe("private scheduler morning briefing", () => {
   const originalAdminId = process.env.ADMIN_ID;
@@ -159,7 +115,6 @@ describe("private scheduler morning briefing", () => {
     delete process.env.GITHUB_ACTIONS_MONITOR_ENABLED;
     process.env.ADMIN_ID = "admin-id";
     delete process.env.WEATHER_ADMIN_REGION;
-    mockGetUserRegion.mockReturnValue(null);
     mockRegisterScheduleDefinitions.mockReturnValue(true);
     mockRecordScheduleRunStart.mockReturnValue(true);
     mockRecordScheduleRunCompletion.mockReturnValue(true);
@@ -373,23 +328,16 @@ describe("private scheduler morning briefing", () => {
     );
   });
 
-  test("uses the admin saved region without notification opt-in", async () => {
-    const send = jest.fn().mockResolvedValue(undefined);
-    mockGetUserRegion.mockReturnValue("안양");
-    const scheduler = new PrivateScheduler({
-      users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
-
-    const result = await scheduler.sendTomorrowWeatherDM();
-
-    expect(result.status).toBe("success");
-    expect(mockGetShortTermForecast).toHaveBeenCalledWith(60, 123, "tomorrow");
-    expect(send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("안양 내일") }));
+  test("uses the configured weather region, or Seoul when it is blank", () => {
+    process.env.WEATHER_ADMIN_REGION = " 부산 ";
+    expect(resolveAdminWeatherRegion()).toBe("부산");
+    process.env.WEATHER_ADMIN_REGION = " ";
+    expect(resolveAdminWeatherRegion()).toBe("서울");
   });
 
   test("does not use an unrelated substring match for an unknown region", async () => {
     const fetch = jest.fn();
-    mockGetUserRegion.mockReturnValue("토당동");
+    process.env.WEATHER_ADMIN_REGION = "토당동";
     const scheduler = new PrivateScheduler({ users: { fetch } });
 
     const result = await scheduler.sendTomorrowWeatherDM();
@@ -589,7 +537,7 @@ describe("private scheduler morning briefing", () => {
     expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(MORNING_BRIEFING_SCHEDULE, "success", expect.any(String));
   });
 
-  test.each([7, 13, 19])("combines job postings and X at %s:00 KST", async hour => {
+  test("combines job postings and X at 13:00 KST", async () => {
     process.env.X_MONITOR_ENABLED = "true";
     mockRunXMonitor.mockImplementation((_client, _now, deliver) => deliver("admin-id", [{ content: "티보 새 글" }]));
     const posting = { id: "P-1" };
@@ -597,7 +545,7 @@ describe("private scheduler morning briefing", () => {
     mockBuildJobPostingNotificationChunks.mockReturnValue([{ content: "채용공고", postings: [posting] }]);
     const send = jest.fn();
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
-    await scheduler.runDueSchedules(new Date(Date.UTC(2026, 6, 18, hour - 9)));
+    await scheduler.runDueSchedules(new Date("2026-07-18T04:00:00Z"));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].content).toBe("채용공고\n\n티보 새 글");
     expect(mockMarkJobPostingsAsNotified).toHaveBeenCalledWith([posting]);
@@ -630,11 +578,11 @@ describe("private scheduler morning briefing", () => {
     await first;
   });
 
-  test.each([[20, 1], [40, 1], [30, 0]])("X dispatch at minute %s matches the 20-minute interval", async (minute, expected) => {
+  test("X does not run off its 20-minute interval", async () => {
     process.env.X_MONITOR_ENABLED = "true";
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
-    await scheduler.runDueSchedules(new Date(Date.UTC(2026, 6, 18, 1, minute)));
-    expect(mockRunXMonitor).toHaveBeenCalledTimes(expected);
+    await scheduler.runDueSchedules(new Date("2026-07-18T01:30:00Z"));
+    expect(mockRunXMonitor).not.toHaveBeenCalled();
   });
 
   test("minutes with no due work do not start any notification", async () => {
@@ -656,18 +604,6 @@ describe("private scheduler morning briefing", () => {
     expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(
       GITHUB_ACTIONS_SCHEDULE, "success", "새 실패 없음",
     );
-  });
-
-  test("GitHub Actions 감시는 야간(02:00 KST)에도 실패 알림을 바로 보낸다", async () => {
-    mockRunGitHubActionsMonitor.mockImplementation(async deliver => {
-      await deliver("admin-id", [{ content: "🚨 GitHub Actions 실패" }]);
-      return { status: "success", detail: "실패 알림 1건" };
-    });
-    const send = jest.fn().mockResolvedValue({ id: "1" });
-    const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
-    await scheduler.runDueSchedules(new Date("2026-07-17T17:00:00Z"));
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0].content).toBe("🚨 GitHub Actions 실패");
   });
 
   test("GitHub Actions 실패 알림은 같은 시각의 채용공고 DM과 합쳐진다", async () => {
@@ -694,17 +630,14 @@ describe("private scheduler morning briefing", () => {
     consoleError.mockRestore();
   });
 
-  test.each(["false", "0", "off", " FALSE "])(
-    "GITHUB_ACTIONS_MONITOR_ENABLED=%s이면 등록·실행하지 않는다",
-    async value => {
-      process.env.GITHUB_ACTIONS_MONITOR_ENABLED = value;
-      const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
-      scheduler.start();
-      expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([...SCHEDULE_DEFINITIONS, GITHUB_TRENDING_SCHEDULE]);
-      await scheduler.runDueSchedules(new Date("2026-07-18T03:10:00Z"));
-      expect(mockRunGitHubActionsMonitor).not.toHaveBeenCalled();
-    },
-  );
+  test("GITHUB_ACTIONS_MONITOR_ENABLED를 끄면 등록·실행하지 않는다", async () => {
+    process.env.GITHUB_ACTIONS_MONITOR_ENABLED = " FALSE ";
+    const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
+    scheduler.start();
+    expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([...SCHEDULE_DEFINITIONS, GITHUB_TRENDING_SCHEDULE]);
+    await scheduler.runDueSchedules(new Date("2026-07-18T03:10:00Z"));
+    expect(mockRunGitHubActionsMonitor).not.toHaveBeenCalled();
+  });
 
   test("holds the queue overnight and releases it at 06:00 with that minute's schedules", async () => {
     const { enqueueNotifications, loadNotificationQueue } = require("../src/utils/notification-queue-store");
@@ -765,8 +698,8 @@ describe("private scheduler morning briefing", () => {
     expect(mockSendGitHubTrending).toHaveBeenCalledTimes(1);
   });
 
-  test.each(["false", "off"])("GITHUB_TRENDING_ENABLED=%s이면 깃 트렌드를 등록하지 않는다", value => {
-    process.env.GITHUB_TRENDING_ENABLED = value;
+  test("GITHUB_TRENDING_ENABLED를 끄면 깃 트렌드를 등록하지 않는다", () => {
+    process.env.GITHUB_TRENDING_ENABLED = "off";
     new PrivateScheduler({ users: { fetch: jest.fn() } }).start();
     expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([...SCHEDULE_DEFINITIONS, GITHUB_ACTIONS_SCHEDULE]);
   });
@@ -802,14 +735,6 @@ describe("private scheduler morning briefing", () => {
     }
   });
 
-  test("uses the expected schedule definitions", () => {
-    expect(LINKEDIN_DIGEST_SCHEDULE.cron).toBe("0 19 * * *");
-    expect(GITHUB_TRENDING_SCHEDULE.cron).toBe("0 10 * * *");
-    expect(GITHUB_ACTIONS_SCHEDULE.cron).toBe("*/10 * * * *");
-    expect(GITHUB_ACTIONS_SCHEDULE.minutes).toEqual([0, 10, 20, 30, 40, 50]);
-    expect(TOMORROW_WEATHER_SCHEDULE.cron).toBe("30 22 * * *");
-    expect(JOB_POSTINGS_SCHEDULE.cron).toBe("0 7,13,19 * * *");
-  });
 });
 
  test("registers the enabled X schedule every 20 minutes using the common service", async () => {

@@ -13,13 +13,6 @@ const TRACKED_JOB_TITLE_PATTERNS: readonly RegExp[] = [
 
 export const TRACKED_JOB_FILTER_VERSION = 1;
 
-export const TRACKED_JOB_ROLE_NAMES = [
-  "프론트엔드",
-  "풀스택",
-  "AX 엔지니어",
-  "Product Engineer",
-] as const;
-
 export const isTrackedJobTitle = (title: string): boolean => {
   const normalizedTitle = title.normalize("NFKC").trim();
   return TRACKED_JOB_TITLE_PATTERNS.some((pattern) =>

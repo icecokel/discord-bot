@@ -42,10 +42,6 @@ jobs:
             "GH_TOKEN": ${{ toJSON(secrets.GH_TOKEN) }},
             "GMAIL_ADDRESS": ${{ toJSON(secrets.GMAIL_ADDRESS) }},
             "GMAIL_APP_PASSWORD": ${{ toJSON(secrets.GMAIL_APP_PASSWORD) }},
-            "NAVER_APP_CLIENT_ID": ${{ toJSON(secrets.NAVER_APP_CLIENT_ID) }},
-            "NAVER_APP_CLIENT_SECRET": ${{ toJSON(secrets.NAVER_APP_CLIENT_SECRET) }},
-            "PRIVATE_CHANNEL_ID": ${{ toJSON(secrets.PRIVATE_CHANNEL_ID) }},
-            "WEATHER_MIDDLE_API_KEY": ${{ toJSON(secrets.WEATHER_MIDDLE_API_KEY) }},
             "WEATHER_SHORT_API_KRY": ${{ toJSON(secrets.WEATHER_SHORT_API_KRY) }}
             }
           BOT_VARS_JSON: ${{ toJSON(vars) }}

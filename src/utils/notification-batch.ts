@@ -1,9 +1,7 @@
 import type { APIEmbed, Client, Message, MessageCreateOptions } from "discord.js";
 import { enqueueNotifications } from "./notification-queue-store";
-import { dispatchNotifications, notificationToText } from "./notification-dispatcher";
+import { dispatchNotifications } from "./notification-dispatcher";
 import type { DirectNotification } from "./notification-dispatcher";
-
-export { notificationToText };
 
 /**
  * Every notification goes into the notification queue and the dispatcher delivers it. The queue

@@ -1,6 +1,6 @@
 const mockGenerate = jest.fn();
 jest.mock("../src/core/ai", () => ({
-  aiService: { generateTextWithProviderOnly: (...args) => mockGenerate(...args) },
+  aiService: { generateText: (...args) => mockGenerate(...args) },
 }));
 
 const {
@@ -96,18 +96,17 @@ describe("contribution status", () => {
 
 describe("Korean summaries", () => {
   test("keeps only Korean summaries for known repos", async () => {
-    mockGenerate.mockResolvedValue({ text: JSON.stringify({ summaries: [
+    mockGenerate.mockResolvedValue(JSON.stringify({ summaries: [
       { repo: "a/one", summary: "  에이전트 작업을   계획하고 리뷰하는 도구 " },
       { repo: "b/two", summary: "English only" },
       { repo: "evil/injected", summary: "주입된 항목" },
-    ] }) });
+    ] }));
     const summaries = await summarizeTrendingRepos([
       { rank: 1, fullName: "a/one", url: "", description: "Plan agents" },
       { rank: 2, fullName: "b/two", url: "" },
     ]);
     expect([...summaries]).toEqual([["a/one", "에이전트 작업을 계획하고 리뷰하는 도구"]]);
-    const [provider, prompt, options] = mockGenerate.mock.calls[0];
-    expect(provider).toBe("claude");
+    const [prompt, options] = mockGenerate.mock.calls[0];
     expect(JSON.parse(prompt).repos).toEqual([
       { repo: "a/one", description: "Plan agents" }, { repo: "b/two" },
     ]);

@@ -168,7 +168,7 @@ test("an empty minute does not fetch a user or send a message", async () => {
 
 describe("conversation memory of delivered notifications", () => {
   const store = require("../src/core/admin-conversation-context-store");
-  beforeEach(() => store.clearAllAdminConversationContexts());
+  beforeEach(() => store.resetAdminConversationCacheForTest());
 
   test("records what was actually delivered, including embed text, keyed by the DM channel", async () => {
     const userSend = jest.fn().mockResolvedValue({ id: "m1", channelId: "dm-1" });

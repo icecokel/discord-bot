@@ -52,7 +52,7 @@ test("every secret uploaded by the migration script is listed in the deploy work
   const workflow = fs.readFileSync(path.resolve(__dirname, "../.github/workflows/main.yml"), "utf8");
   expect(workflow).not.toMatch(/toJSON\(secrets\)/);
   for (const name of ["ADMIN_ID", "ANTHROPIC_API_KEY", "DISCORD_BOT_TOKEN", "GH_TOKEN", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD",
-    "NAVER_APP_CLIENT_ID", "NAVER_APP_CLIENT_SECRET", "PRIVATE_CHANNEL_ID", "WEATHER_MIDDLE_API_KEY", "WEATHER_SHORT_API_KRY"]) {
+    "WEATHER_SHORT_API_KRY"]) {
     expect(workflow).toContain(`"${name}": \${{ toJSON(secrets.${name}) }}`);
   }
 });
@@ -84,10 +84,10 @@ test("the migration script maps reserved names and keeps credentials secret", ()
   expect(toGitHubName("GITHUB_TOKEN")).toBe("GH_TOKEN");
   expect(toGitHubName("GITHUB_ACTIONS_MONITOR_ENABLED")).toBe("GH_ACTIONS_MONITOR_ENABLED");
   expect(toEnvName(toGitHubName("GITHUB_TRENDING_ENABLED"))).toBe("GITHUB_TRENDING_ENABLED");
-  for (const name of ["DISCORD_BOT_TOKEN", "ANTHROPIC_API_KEY", "GMAIL_APP_PASSWORD", "GMAIL_ADDRESS", "WEATHER_SHORT_API_KRY", "NAVER_APP_CLIENT_SECRET", "ADMIN_ID", "GITHUB_TOKEN"]) {
+  for (const name of ["DISCORD_BOT_TOKEN", "ANTHROPIC_API_KEY", "GMAIL_APP_PASSWORD", "GMAIL_ADDRESS", "WEATHER_SHORT_API_KRY", "ADMIN_ID", "GITHUB_TOKEN"]) {
     expect([name, classify(name)]).toEqual([name, "secret"]);
   }
-  for (const name of ["X_MONITOR_ENABLED", "CLAUDE_MODEL", "WEATHER_ADMIN_REGION", "AI_PROVIDER", "WEATHER_SHORT_END_POINT", "NOTIFICATION_QUIET_HOURS", "GITHUB_ACTIONS_MONITOR_REPO", "TMPDIR"]) {
+  for (const name of ["X_MONITOR_ENABLED", "CLAUDE_MODEL", "WEATHER_ADMIN_REGION", "WEATHER_SHORT_END_POINT", "NOTIFICATION_QUIET_HOURS", "GITHUB_ACTIONS_MONITOR_REPO", "TMPDIR"]) {
     expect([name, classify(name)]).toEqual([name, "variable"]);
   }
 });

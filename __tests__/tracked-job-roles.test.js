@@ -3,19 +3,9 @@ require("ts-node/register/transpile-only");
 const {
   filterTrackedJobPostings,
   isTrackedJobTitle,
-  TRACKED_JOB_ROLE_NAMES,
 } = require("../src/features/job-monitor/tracked-job-roles");
 
 describe("tracked job roles", () => {
-  test("exposes the requested role names", () => {
-    expect(TRACKED_JOB_ROLE_NAMES).toEqual([
-      "프론트엔드",
-      "풀스택",
-      "AX 엔지니어",
-      "Product Engineer",
-    ]);
-  });
-
   test.each([
     "Frontend Engineer",
     "Staff Front-end Developer",

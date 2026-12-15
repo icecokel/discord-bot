@@ -11,7 +11,7 @@ export const summarizeTrendingRepos = async (
   repos: TrendingRepo[],
 ): Promise<Map<string, string>> => {
   const input = repos.map(({ fullName, description, language }) => ({ repo: fullName, description, language }));
-  const result = await aiService.generateTextWithProviderOnly("claude", JSON.stringify({ repos: input }), {
+  const result = await aiService.generateText(JSON.stringify({ repos: input }), {
     systemInstruction: [
       "You write one-line Korean summaries of GitHub repositories for a developer's morning digest.",
       "For each repo, explain in natural Korean what it is or does, in one sentence under 80 characters.",
@@ -40,7 +40,7 @@ export const summarizeTrendingRepos = async (
     config: { maxOutputTokens: 2000 },
   });
 
-  const parsed = JSON.parse(result.text) as { summaries?: { repo?: unknown; summary?: unknown }[] };
+  const parsed = JSON.parse(result) as { summaries?: { repo?: unknown; summary?: unknown }[] };
   const known = new Set(repos.map((repo) => repo.fullName));
   const summaries = new Map<string, string>();
   for (const entry of parsed.summaries || []) {

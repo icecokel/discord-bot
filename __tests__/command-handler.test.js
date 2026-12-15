@@ -67,29 +67,4 @@ describe("command handler", () => {
     expect(keywords).toEqual(["클로드", "claude"]);
   });
 
-  test("does not register removed public commands", () => {
-    const { commands } = require("../src/core/registry");
-    const names = commands.map((command) => command.name);
-    const keywords = commands.flatMap((command) => command.keywords || []);
-
-    expect(names).not.toContain("날씨");
-    expect(names).not.toContain("주간날씨");
-    expect(names).not.toContain("운세");
-    expect(names).not.toContain("긱뉴스");
-    expect(names).not.toContain("게임");
-    expect(names).not.toContain("내정보");
-    expect(names).not.toContain("핑");
-    expect(keywords).not.toContain("핑");
-  });
-
-  test("does not register help command", () => {
-    const { commands } = require("../src/core/registry");
-    const names = commands.map((command) => command.name);
-    const keywords = commands.flatMap((command) => command.keywords || []);
-
-    expect(names).not.toContain("도움말");
-    expect(keywords).not.toContain("도움말");
-    expect(keywords).not.toContain("명령어");
-    expect(keywords).not.toContain("사용법");
-  });
 });

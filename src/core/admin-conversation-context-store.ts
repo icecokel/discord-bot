@@ -135,15 +135,6 @@ export const getAdminConversationEntries = (
   return [...(load().get(getContextKey(userId, channelId))?.entries || [])];
 };
 
-export const getAdminConversationTurns = (
-  userId: string,
-  channelId: string,
-): ConversationTurn[] => {
-  return getAdminConversationEntries(userId, channelId)
-    .filter((entry): entry is Extract<ConversationEntry, { type: "turn" }> => entry.type === "turn")
-    .map(({ user, assistant }) => ({ user, assistant }));
-};
-
 const formatKst = (iso: string): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
@@ -191,11 +182,6 @@ export const clearAdminConversationContext = (
   const removed = load().delete(getContextKey(userId, channelId));
   if (removed) save();
   return removed;
-};
-
-export const clearAllAdminConversationContexts = (): void => {
-  load().clear();
-  save();
 };
 
 /** Test helper: forget the in-memory copy so the next access reloads from storage. */

@@ -29,7 +29,7 @@ export const findRecruitingMails = async (
 ): Promise<Map<number, RecruitingMail>> => {
   if (!messages.length) return new Map();
   const input = messages.map(({ uid, subject, from, snippet }) => ({ uid, subject, from, preview: snippet }));
-  const result = await aiService.generateTextWithProviderOnly("claude", JSON.stringify({ mails: input }), {
+  const result = await aiService.generateText(JSON.stringify({ mails: input }), {
     systemInstruction: [
       "You triage a job seeker's inbox (a Korean frontend/full-stack developer).",
       "Select only mails about hiring that concern them: application or screening results, interview or assignment",
@@ -65,7 +65,7 @@ export const findRecruitingMails = async (
     config: { maxOutputTokens: 4000 },
   });
 
-  const parsed = JSON.parse(result.text) as { recruiting?: { uid?: unknown; category?: unknown; summary?: unknown }[] };
+  const parsed = JSON.parse(result) as { recruiting?: { uid?: unknown; category?: unknown; summary?: unknown }[] };
   if (!Array.isArray(parsed.recruiting)) throw new Error("Claude 채용 메일 분류 응답 형식이 올바르지 않습니다.");
   const known = new Set(messages.map((message) => message.uid));
   const selected = new Map<number, RecruitingMail>();

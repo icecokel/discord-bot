@@ -130,8 +130,3 @@ export const markNotificationsFailed = (ids: string[], error: string, now: Date 
   state.lastError = error.slice(0, 200);
   save(state);
 };
-
-/** Test helper: clears the in-memory queue between tests. */
-export const resetNotificationQueueForTest = (): void => {
-  delete memory[MEMORY_KEY];
-};

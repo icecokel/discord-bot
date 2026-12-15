@@ -10,21 +10,7 @@ import { registerAdminCommand } from "../../../core/admin-middleware";
 const execFile = promisify(execFileCallback);
 const COMMAND_TIMEOUT_MS = 5000;
 const MAX_FIELD_VALUE_LENGTH = 1000;
-const PM2_APP_NAME = "discord-bot";
-
-type Pm2App = {
-  name?: string;
-  pid?: number;
-  monit?: {
-    memory?: number;
-    cpu?: number;
-  };
-  pm2_env?: {
-    status?: string;
-    restart_time?: number;
-    pm_uptime?: number;
-  };
-};
+const APP_NAME = "discord-bot";
 
 const truncate = (value: string, maxLength = MAX_FIELD_VALUE_LENGTH): string => {
   if (value.length <= maxLength) return value;
@@ -58,18 +44,10 @@ const formatDuration = (milliseconds: number): string => {
 };
 
 const getDefaultDiskPaths = (): string[] => {
-  const candidates = [
-    process.cwd(),
-    os.homedir(),
-    "/home/icenux/hdd",
-    "/home/icenux/projects",
-    "/",
-  ];
-
-  return candidates.filter(Boolean);
+  return [process.cwd(), os.homedir(), "/"];
 };
 
-export const resolveAllowedDiskPaths = (_args: string[] = []): string[] => {
+export const resolveAllowedDiskPaths = (): string[] => {
   const configured = process.env.ADMIN_DISK_PATHS?.split(",")
     .map((value) => value.trim())
     .filter(Boolean);
@@ -97,43 +75,14 @@ export const redactEnvSummary = (): string => {
   ].join("\n");
 };
 
-export const formatPm2AppStatus = (apps: Pm2App[]): string => {
-  const app = apps.find((item) => item.name === PM2_APP_NAME);
-  if (!app) {
-    return `${PM2_APP_NAME} PM2 프로세스를 찾지 못했습니다.`;
-  }
-
-  const uptime = app.pm2_env?.pm_uptime
-    ? formatDuration(Date.now() - app.pm2_env.pm_uptime)
-    : "unknown";
-
+export const formatAppStatus = (): string => {
   return [
-    `${PM2_APP_NAME}: ${app.pm2_env?.status || "unknown"}`,
-    `pid=${app.pid || "unknown"}`,
-    `restart=${app.pm2_env?.restart_time ?? "unknown"}`,
-    `uptime=${uptime}`,
-    `memory=${formatBytes(app.monit?.memory || 0)}`,
-    `cpu=${app.monit?.cpu ?? "unknown"}%`,
-  ].join("\n");
-};
-
-export const formatManagedAppStatus = (manager: "launchd" | "systemd"): string => {
-  return [
-    `${PM2_APP_NAME}: running`,
-    `manager=${manager}`,
+    `${APP_NAME}: running`,
+    `manager=${process.env.PROCESS_MANAGER || "none"}`,
     `pid=${process.pid}`,
     `uptime=${formatDuration(process.uptime() * 1000)}`,
     `memory=${formatBytes(process.memoryUsage().rss)}`,
   ].join("\n");
-};
-
-const getPm2Binary = (): string => {
-  if (process.env.PM2_BIN) return process.env.PM2_BIN;
-
-  const localPm2 = path.join(os.homedir(), ".local", "npm-global", "bin", "pm2");
-  if (existsSync(localPm2)) return localPm2;
-
-  return "pm2";
 };
 
 const createBaseEmbed = (title: string): EmbedBuilder => {
@@ -217,8 +166,8 @@ const handleServerStatus = async (message: Message) => {
   await message.reply({ embeds: [embed] });
 };
 
-const handleDisk = async (message: Message, args: string[]) => {
-  const diskPaths = resolveAllowedDiskPaths(args);
+const handleDisk = async (message: Message) => {
+  const diskPaths = resolveAllowedDiskPaths();
   const embed = createBaseEmbed("디스크 상태");
 
   if (diskPaths.length === 0) {
@@ -249,32 +198,8 @@ const handleDisk = async (message: Message, args: string[]) => {
 };
 
 const handleProcess = async (message: Message) => {
-  const embed = createBaseEmbed("프로세스 상태");
-
-  const manager = process.env.PROCESS_MANAGER;
-  if (manager === "launchd" || manager === "systemd") {
-    embed.addFields({ name: PM2_APP_NAME, value: formatManagedAppStatus(manager) });
-    await message.reply({ embeds: [embed] });
-    return;
-  }
-
-  try {
-    const { stdout } = await execFile(getPm2Binary(), ["jlist"], {
-      timeout: COMMAND_TIMEOUT_MS,
-      maxBuffer: 1_000_000,
-    });
-    const apps = JSON.parse(stdout) as Pm2App[];
-    embed.addFields({
-      name: PM2_APP_NAME,
-      value: truncate(formatPm2AppStatus(apps)),
-    });
-  } catch (error: any) {
-    embed.addFields({
-      name: "PM2",
-      value: truncate(`조회 실패: ${error?.message || "unknown error"}`),
-    });
-  }
-
+  const embed = createBaseEmbed("프로세스 상태")
+    .addFields({ name: APP_NAME, value: formatAppStatus() });
   await message.reply({ embeds: [embed] });
 };
 
@@ -294,11 +219,9 @@ const handleDeployStatus = async (message: Message) => {
       },
       {
         name: "프로세스 관리자",
-        value: process.env.PROCESS_MANAGER === "launchd"
-          ? "launchd=com.icecokel.discord-bot"
-          : process.env.PROCESS_MANAGER === "systemd"
-            ? "systemd=discord-bot.service"
-            : `app=${PM2_APP_NAME}\npm2=${getPm2Binary()}`,
+        value: process.env.PROCESS_MANAGER === "systemd"
+          ? "systemd=discord-bot.service"
+          : "없음(로컬 실행)",
       },
     );
 

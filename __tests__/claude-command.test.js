@@ -1,13 +1,4 @@
-const mockGetProviderStatus = jest.fn();
-const mockSetPrimaryProvider = jest.fn();
 const mockClearAdminConversationContext = jest.fn();
-
-jest.mock("../src/core/ai", () => ({
-  aiService: {
-    getProviderStatus: mockGetProviderStatus,
-    setPrimaryProvider: mockSetPrimaryProvider,
-  },
-}));
 
 jest.mock("../src/core/admin-conversation-context-store", () => ({
   clearAdminConversationContext: mockClearAdminConversationContext,
@@ -38,9 +29,6 @@ describe("claude command", () => {
   });
 
   test("shows the current AI provider status to the admin", async () => {
-    mockGetProviderStatus.mockReturnValue({
-      providerName: "claude",
-    });
     const message = createMessage();
 
     await command.execute(message, []);
@@ -50,23 +38,12 @@ describe("claude command", () => {
     );
   });
 
-  test("turns Claude on for the admin", async () => {
-    const message = createMessage();
-
-    await command.execute(message, ["켜기"]);
-
-    expect(mockSetPrimaryProvider).toHaveBeenCalledWith("claude");
-    expect(message.reply).toHaveBeenCalledWith(
-      expect.stringContaining("Claude를 켰습니다"),
-    );
-  });
-
   test("rejects non-admin users", async () => {
     const message = createMessage("other-id");
 
-    await command.execute(message, ["끄기"]);
+    await command.execute(message, ["초기화"]);
 
-    expect(mockSetPrimaryProvider).not.toHaveBeenCalled();
+    expect(mockClearAdminConversationContext).not.toHaveBeenCalled();
     expect(message.reply).toHaveBeenCalledWith("⛔ 관리자 권한이 없습니다.");
   });
 

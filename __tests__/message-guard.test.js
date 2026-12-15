@@ -19,30 +19,9 @@ const createMessage = ({
 });
 
 describe("message guard", () => {
-  test("accepts user messages regardless of admin ownership", () => {
-    expect(shouldProcessMessage(createMessage(), "owner-id")).toBe(true);
-    expect(
-      shouldProcessMessage(createMessage({ userId: "other-id" }), "owner-id"),
-    ).toBe(true);
-  });
-
-  test("rejects bot messages", () => {
-    expect(shouldProcessMessage(createMessage({ bot: true }), "owner-id")).toBe(
-      false,
-    );
-  });
-
-  test("accepts guild user messages for prefix command handling", () => {
-    expect(
-      shouldProcessMessage(
-        createMessage({ channelType: ChannelType.GuildText }),
-        "owner-id",
-      ),
-    ).toBe(true);
-  });
-
-  test("accepts user messages when owner id is missing", () => {
-    expect(shouldProcessMessage(createMessage(), undefined)).toBe(true);
+  test("processes messages from people and ignores bots", () => {
+    expect(shouldProcessMessage(createMessage())).toBe(true);
+    expect(shouldProcessMessage(createMessage({ bot: true }))).toBe(false);
   });
 
   test("allows natural language handling only in admin DM", () => {

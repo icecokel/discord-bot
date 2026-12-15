@@ -1,4 +1,4 @@
-import AIService from "./ai-service";
+import { ClaudeProvider } from "./providers/claude-provider";
 
-// 싱글톤 인스턴스 생성 및 내보내기
-export const aiService = new AIService();
+/** Every AI call in the bot goes through this Claude client. */
+export const aiService = new ClaudeProvider();

@@ -2,7 +2,7 @@ import { aiService } from "../../core/ai";
 
 export const translateXPost = async (text: string): Promise<string> => {
   try {
-    const result = await aiService.generateTextWithProviderOnly("claude", JSON.stringify({ text }), {
+    const result = await aiService.generateText(JSON.stringify({ text }), {
       systemInstruction: [
         "Translate the supplied X post into natural Korean, completely, without summarizing or omitting sentences.",
         "Preserve paragraphs, lists, names, URLs, numbers and the author's tone. Do not add facts or commentary.",
@@ -17,7 +17,7 @@ export const translateXPost = async (text: string): Promise<string> => {
         additionalProperties: false,
       },
     });
-    const parsed = JSON.parse(result.text);
+    const parsed = JSON.parse(result);
     const translation = parsed?.translation;
     if (typeof translation !== "string" || !translation.trim() || translation.length > 200_000 ||
         !/[가-힣]/.test(translation)) {

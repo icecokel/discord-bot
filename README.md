@@ -53,7 +53,7 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - **X 감시:** 번역, 분할 발송 위치, 발송 메시지 ID 기록을 위해 자체 대기열을 유지하며, 큐를 거치지 않고 발송기가 같은 DM에 함께 실어 보냅니다. 시간 기준은 같습니다(23:00~06:00 수집만, 06:00부터 발송). 큐로 옮기는 작업은 다음 단계입니다.
 - 알림은 실제로 DM이 나간 뒤에 봇의 대화 기억에 들어갑니다.
 
-날씨 지역은 `WEATHER_ADMIN_REGION`을 우선 사용하고, 값이 없으면 운영자의 기존 `user-preferences.json` 지역 설정, 그마저 없으면 `서울`을 사용합니다. 채용공고 감시는 처음 성공한 수집 결과를 기준선으로 저장하므로 배포 직후 기존 공고가 한꺼번에 발송되지 않습니다. 이후 처음 확인한 공고 ID만 알림을 보내며, 일부 회사 조회가 실패해도 다른 회사 수집은 계속합니다. 스케줄 실행 결과는 `schedule-run-history.json`에 성공, 일부 성공, 실패 상태와 최근 시각, 다음 실행 시각을 기록합니다. 같은 시각에 실행되는 작업은 내용을 모두 준비한 뒤 같은 수신자의 DM으로 합칩니다. 06:00에는 오늘 날씨와 티보 야간 업데이트를, 07:00·13:00·19:00에는 새 채용공고와 티보 업데이트를 함께 보냅니다. 내용이 길면 기존 본문 분할 단위를 유지하며 첫 메시지 이후에는 알림음을 억제합니다. 실제 발송은 해당 작업들의 수집·번역 완료 후이며, 실패하거나 보낼 내용이 없는 작업은 다른 알림을 막지 않습니다.
+날씨 지역은 `WEATHER_ADMIN_REGION`을 우선 사용하고, 값이 없으면 `서울`을 사용합니다. 채용공고 감시는 처음 성공한 수집 결과를 기준선으로 저장하므로 배포 직후 기존 공고가 한꺼번에 발송되지 않습니다. 이후 처음 확인한 공고 ID만 알림을 보내며, 일부 회사 조회가 실패해도 다른 회사 수집은 계속합니다. 스케줄 실행 결과는 `schedule-run-history.json`에 성공, 일부 성공, 실패 상태와 최근 시각, 다음 실행 시각을 기록합니다. 같은 시각에 실행되는 작업은 내용을 모두 준비한 뒤 같은 수신자의 DM으로 합칩니다. 06:00에는 오늘 날씨와 티보 야간 업데이트를, 07:00·13:00·19:00에는 새 채용공고와 티보 업데이트를 함께 보냅니다. 내용이 길면 기존 본문 분할 단위를 유지하며 첫 메시지 이후에는 알림음을 억제합니다. 실제 발송은 해당 작업들의 수집·번역 완료 후이며, 실패하거나 보낼 내용이 없는 작업은 다른 알림을 막지 않습니다.
 
 채용공고는 공고 제목을 기준으로 **프론트엔드, 풀스택, AX 엔지니어, Product Engineer** 직군만 감시합니다. 백엔드만 명시된 공고와 다른 직군은 알림 및 채용공고 이력 비교 대상에서 제외하며, 기존 이력은 배포 후 회사별 첫 정상 수집에서 현재 필터에 맞게 정리합니다.
 
@@ -214,18 +214,14 @@ npm run check:x-profile -- --translate
 
 ### 상태 데이터
 
-운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `user-preferences.json`, `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `linkedin-digest-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
+운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `linkedin-digest-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
 
 ### 관리자 명령어
 
 | 명령어 | 설명 |
 | --- | --- |
 | `/관리자` | 관리자 명령어 목록을 보여줍니다. |
-| `/관리자 로그 [개수]` | 최근 명령어 로그를 조회합니다. |
-| `/관리자 공지 <내용>` | 등록된 사용자에게 공지를 발송합니다. |
-| `/관리자 뉴스` | 뉴스 콘텐츠 발송을 테스트합니다. |
-| `/관리자 데이터` | 저장된 데이터 현황을 확인합니다. |
-| `/관리자 초기화 <대상>` | 지정한 데이터를 초기화합니다. |
+| `/관리자 데이터` | 채용공고 감시 현황과 참여 중인 서버를 확인합니다. |
 | `/관리자 서버상태` | Node 런타임, 메모리, Claude 환경 상태를 확인합니다. |
 | `/관리자 디스크` | 허용된 서버 디스크 경로의 사용량을 확인합니다. |
 | `/관리자 프로세스` | `discord-bot` 프로세스 상태를 확인합니다. |
@@ -243,8 +239,7 @@ npm run check:x-profile -- --translate
 | 명령어 | 설명 |
 | --- | --- |
 | `!클로드 상태` | 현재 AI 공급자를 확인합니다. |
-| `!클로드 켜기` | primary AI 공급자를 Claude로 바꿉니다. |
-| `!클로드 초기화` | 현재 채널의 관리자 대화 기억과 legacy 세션 매핑을 초기화합니다. |
+| `!클로드 초기화` | 현재 채널의 관리자 대화 기억을 초기화합니다. |
 
 관리자 DM의 일반 메시지는 Claude API에 전달합니다. 대화 기억과 지원되는 첨부 이미지를 사용하며, Claude API 경로에는 웹 검색, 브라우저, 터미널, 서버·로컬 파일 접근 도구를 제공하지 않습니다. 예외는 아래의 Gmail 읽기 도구입니다.
 
@@ -283,8 +278,6 @@ npm run check:x-profile -- --translate
 - 일반 사용자 DM 자연어 기능 실행
 - 일반 기능 intent 라우터
 
-스케줄러와 관리자 데이터 조회에 필요한 서비스/데이터 파일은 유지합니다.
-
 ## 응답 조건
 
 메시지 처리 순서:
@@ -292,7 +285,7 @@ npm run check:x-profile -- --translate
 1. 봇이 보낸 메시지는 무시합니다.
 2. 관리자 DM 명령어를 먼저 처리합니다.
 3. prefix 명령어 중 등록된 관리자 제어 명령어를 처리합니다.
-4. 관리자 DM의 prefix 없는 메시지는 현재 AI 공급자 설정에 따른 자연어 답변 경로로 처리합니다. 기본값은 Claude API입니다.
+4. 관리자 DM의 prefix 없는 메시지는 Claude 자연어 답변 경로로 처리합니다.
 5. 그 외 일반 메시지는 처리하지 않습니다. 단, 일반 사용자가 관리자 명령어를 시도하면 권한 없음 응답을 받을 수 있습니다.
 
 권한 기준:
@@ -309,11 +302,11 @@ npm run check:x-profile -- --translate
 
 AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anthropic-ai/sdk` 연동 방식과 동일하게 `ANTHROPIC_API_KEY`를 서버에서만 사용하며, 기본 모델은 `claude-sonnet-5-5`, 제한 시간은 45초, SDK 자동 재시도는 0회입니다.
 
-깃 트렌드 요약, 채용 메일 분류, 링크드인 정리, X 감시 번역은 관리자 대화의 공급자 선택과 관계없이 Claude를 사용하며 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
+깃 트렌드 요약, 채용 메일 분류, 링크드인 정리, X 감시 번역은 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
 
 환경변수는 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-설정)에, 응답·오류·첨부 처리 방식은 [Claude provider 문서](documents/claude-api-provider.md)에 정리했습니다.
 
-예전에 쓰던 Codex·Hermes 공급자와 `!코덱스`·`!헤르메스` 명령은 제거했습니다. `AI_PROVIDER`는 더 이상 읽지 않으며, 어떤 값이 남아 있어도 Claude를 사용합니다.
+예전에 쓰던 Codex·Hermes 공급자와 `!코덱스`·`!헤르메스` 명령은 제거했습니다. `AI_PROVIDER`는 읽지 않습니다.
 
 ## 동작 구조
 
@@ -327,7 +320,7 @@ AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anth
 | `src/core/admin-middleware.ts` | 관리자 DM 명령어 처리 |
 | `src/core/natural-language-router.ts` | 관리자 DM 자연어 답변 경로 |
 | `src/core/admin-conversation-context-store.ts` | 관리자 DM 대화·알림 기억 영속 저장소 |
-| `src/core/ai/ai-service.ts` | Claude 및 legacy 공급자 선택 |
+| `src/core/ai/index.ts` | 봇 전체가 함께 쓰는 Claude 클라이언트(`aiService`) |
 | `src/core/ai/providers/claude-provider.ts` | Claude Messages API 공급자와 클라이언트 도구 호출 루프 |
 | `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X·Gmail 감시 스케줄러 |
 | `src/utils/schedule-run-store.ts` | 스케줄 실행 결과 영속 저장소 |

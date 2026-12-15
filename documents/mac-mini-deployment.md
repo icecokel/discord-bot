@@ -73,7 +73,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot 'cat .env' |
 
 Discord 로그인과 관리자 알림은 `DISCORD_BOT_TOKEN`과 `ADMIN_ID`를 사용한다. Claude는 `ANTHROPIC_API_KEY`를 사용하며 X 감시는 `X_MONITOR_ENABLED=true`일 때 등록된다. OCI에서는 Xvfb의 창 모드를 사용한다. 인증 파일은 `.local/x-auth-state.json`에 둔다.
 
-날씨는 `WEATHER_ADMIN_REGION`, `WEATHER_SHORT_END_POINT`, `WEATHER_SHORT_API_KRY`, `WEATHER_MIDDLE_END_POINT`, `WEATHER_MIDDLE_API_KEY`를, 뉴스는 `NAVER_APP_CLIENT_ID`, `NAVER_APP_CLIENT_SECRET`을 사용한다. 디스크 조회 대상은 `ADMIN_DISK_PATHS`로 지정한다.
+날씨는 `WEATHER_ADMIN_REGION`, `WEATHER_SHORT_END_POINT`, `WEATHER_SHORT_API_KRY`를 사용한다. 디스크 조회 대상은 `ADMIN_DISK_PATHS`로 지정한다.
 
 VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다. 끄려면 `GITHUB_ACTIONS_MONITOR_ENABLED=false`를 두고, 대상은 `GITHUB_ACTIONS_MONITOR_REPO`·`GITHUB_ACTIONS_MONITOR_WORKFLOWS`로 바꾼다. 공개 저장소라 토큰은 필요 없으며 `GITHUB_TOKEN`은 한도를 높일 때만 선택으로 둔다. 배포 후 `/관리자 스케줄상태`의 `GitHub Actions 감시` 항목이 10분 안에 성공(첫 실행은 `기준선 생성`)으로 바뀌는지 확인하고, VSCoke의 Production Chat Smoke를 `force_failure=true`로 실행해 실패 DM을 확인한다. 자세한 동작은 [README](../README.md#github-actions-실패-감시)에 있다.
 
@@ -111,4 +111,4 @@ systemctl is-enabled discord-bot.service actions.runner.icecokel-discord-bot.dis
 systemctl show discord-bot.service -p MainPID -p Restart -p InvocationID
 ```
 
-운영 복귀가 필요하면 OCI 봇을 먼저 중지하고 활성화 신호를 해제한다. OCI에서 마지막으로 갱신된 `dist/data/`를 Mac으로 회수해 해시와 JSON을 검증한 뒤 Mac 봇을 시작한다. 배포 경로도 해당 운영 호스트와 일치하도록 되돌린다.
+문제가 있는 변경은 `git revert` 후 `main`에 push해 이전 상태로 다시 배포한다. 2026-12-15에 Mac 배포 스크립트·LaunchAgent·PM2 설정을 저장소에서 제거했으므로 Mac으로 바로 복귀하는 경로는 없다. 다른 호스트로 옮기려면 OCI 봇을 먼저 중지하고 `dist/data/`를 복사해 해시와 JSON을 검증한 뒤 새 호스트에서 시작한다.

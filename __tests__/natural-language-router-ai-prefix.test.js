@@ -1,9 +1,6 @@
 jest.mock("../src/core/ai", () => ({
   aiService: {
     generateText: jest.fn(),
-    generateTextWithProvider: jest.fn(),
-    generateTextWithProviderOnly: jest.fn(),
-    getProviderStatus: jest.fn(),
   },
 }));
 
@@ -12,7 +9,7 @@ const {
 } = require("../src/core/natural-language-router");
 const { aiService } = require("../src/core/ai");
 const {
-  clearAllAdminConversationContexts,
+  resetAdminConversationCacheForTest,
 } = require("../src/core/admin-conversation-context-store");
 
 const createAttachment = ({
@@ -65,9 +62,8 @@ describe("natural language router admin answer", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    clearAllAdminConversationContexts();
+    resetAdminConversationCacheForTest();
     process.env.ADMIN_ID = "owner-id";
-    aiService.getProviderStatus.mockReturnValue({ providerName: "claude" });
   });
 
   afterAll(() => {
@@ -75,14 +71,12 @@ describe("natural language router admin answer", () => {
   });
 
   test("uses Claude labels and passes recent context without promising execution tools", async () => {
-    aiService.generateTextWithProvider.mockResolvedValue({
-      providerName: "claude", text: "Claude 답변", usedFallback: false,
-    });
+    aiService.generateText.mockResolvedValue("Claude 답변");
     const message = createMessage({ content: "서버 상태 확인해줘" });
     await handleNaturalLanguageMessage(message);
     await handleNaturalLanguageMessage(createMessage({ content: "이전 질문 기억해?" }));
     expect(message.edit).toHaveBeenCalledWith("[Claude] Claude 답변");
-    const [prompt, options] = aiService.generateTextWithProvider.mock.calls[1];
+    const [prompt, options] = aiService.generateText.mock.calls[1];
     expect(prompt).toContain("관리자 최근 대화");
     expect(prompt).toMatch(/\] 관리자: 서버 상태 확인해줘/);
     expect(prompt).toContain("Claude: Claude 답변");
@@ -92,9 +86,7 @@ describe("natural language router admin answer", () => {
   });
 
   test("passes supported images to Claude and explicitly excludes unsupported attachments", async () => {
-    aiService.generateTextWithProvider.mockResolvedValue({
-      providerName: "claude", text: "이미지 답변", usedFallback: false,
-    });
+    aiService.generateText.mockResolvedValue("이미지 답변");
     const fetchSpy = jest.spyOn(global, "fetch");
     const attachments = [
       createAttachment({ id: "svg", name: "image.svg", contentType: "image/svg+xml" }),
@@ -105,7 +97,7 @@ describe("natural language router admin answer", () => {
       await handleNaturalLanguageMessage(createMessage({ content: "첨부 봐줘", attachments }));
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally { fetchSpy.mockRestore(); }
-    const [prompt, options] = aiService.generateTextWithProvider.mock.calls[0];
+    const [prompt, options] = aiService.generateText.mock.calls[0];
     expect(options.imageUrls).toEqual(Array.from({ length: 4 }, (_, i) => `https://cdn.discordapp.com/${i}.png`));
     expect(prompt).toContain("claude_image_status: included");
     expect(prompt).toContain("do not claim to see this attachment");
@@ -121,9 +113,7 @@ describe("natural language router admin answer", () => {
   });
 
   test("shows progress messages and prefixes Claude answers", async () => {
-    aiService.generateTextWithProvider.mockResolvedValue({
-      providerName: "claude", text: "답변입니다.", usedFallback: false,
-    });
+    aiService.generateText.mockResolvedValue("답변입니다.");
     const message = createMessage({ content: "질문이 있어" });
 
     const handled = await handleNaturalLanguageMessage(message);
@@ -143,14 +133,14 @@ describe("natural language router admin answer", () => {
 
     expect(handled).toBe(false);
     expect(message.reply).not.toHaveBeenCalled();
-    expect(aiService.generateTextWithProvider).not.toHaveBeenCalled();
+    expect(aiService.generateText).not.toHaveBeenCalled();
   });
 
   test("sends a follow-up message when the answer takes longer than a minute", async () => {
     jest.useFakeTimers();
 
     let resolveAnswer;
-    aiService.generateTextWithProvider.mockImplementation(
+    aiService.generateText.mockImplementation(
       () => new Promise((resolve) => { resolveAnswer = resolve; }),
     );
     const message = createMessage({ content: "시간이 걸리는 질문" });
@@ -169,7 +159,7 @@ describe("natural language router admin answer", () => {
     );
     expect(message.channel.send).not.toHaveBeenCalled();
 
-    resolveAnswer({ providerName: "claude", text: "늦은 답변입니다.", usedFallback: false });
+    resolveAnswer("늦은 답변입니다.");
     for (let index = 0; index < 10; index += 1) {
       await Promise.resolve();
     }

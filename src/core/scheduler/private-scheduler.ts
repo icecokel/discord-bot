@@ -5,7 +5,6 @@ import { sendLinkedInDigest } from "../../features/linkedin-digest/linkedin-dige
 import { runGitHubActionsMonitor } from "../../features/github-actions-monitor/github-actions-monitor-service";
 import cron from "node-cron";
 import { Client } from "discord.js";
-import { getUserRegion } from "../../utils/user-store";
 import { getShortTermForecast } from "../../utils/kma-helper";
 import kmaData from "../../data/kma-data.json";
 import {
@@ -42,37 +41,13 @@ type ScheduleTaskResult = {
 
 const DEFAULT_ADMIN_WEATHER_REGION = "서울";
 
-const normalizeRegion = (region: string | undefined): string | null => {
-  const trimmed = region?.trim();
-  return trimmed ? trimmed : null;
-};
-
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error && error.message.trim()
     ? error.message
     : String(error || "알 수 없는 오류");
 
-export const resolveAdminWeatherNotificationUsers = (
-  users: { userId: string; region: string }[],
-  ownerId: string | undefined = process.env.ADMIN_ID,
-  configuredRegion: string | undefined = process.env.WEATHER_ADMIN_REGION,
-): { userId: string; region: string }[] => {
-  if (!ownerId) return [];
-
-  const configured = normalizeRegion(configuredRegion);
-  if (configured) {
-    return [{ userId: ownerId, region: configured }];
-  }
-
-  const ownerPreference = users.find((user) => user.userId === ownerId);
-  return [
-    {
-      userId: ownerId,
-      region:
-        normalizeRegion(ownerPreference?.region) || DEFAULT_ADMIN_WEATHER_REGION,
-    },
-  ];
-};
+export const resolveAdminWeatherRegion = (): string =>
+  process.env.WEATHER_ADMIN_REGION?.trim() || DEFAULT_ADMIN_WEATHER_REGION;
 
 const resolveWeatherCoordinates = (
   region: string,
@@ -213,18 +188,6 @@ export class PrivateScheduler {
     return { status: status === "skipped" ? "success" : status, detail };
   }
 
-  private resolveAdminWeatherTarget(ownerId: string):
-    | { userId: string; region: string }
-    | undefined {
-    const configuredRegion = normalizeRegion(process.env.WEATHER_ADMIN_REGION);
-    const storedRegion = configuredRegion ? null : getUserRegion(ownerId);
-    return resolveAdminWeatherNotificationUsers(
-      storedRegion ? [{ userId: ownerId, region: storedRegion }] : [],
-      ownerId,
-      configuredRegion || undefined,
-    )[0];
-  }
-
   private async buildWeatherLine(
     region: string,
     target: WeatherNotificationTarget,
@@ -273,14 +236,9 @@ export class PrivateScheduler {
       return { status: "failure", detail: "ADMIN_ID가 설정되지 않았습니다." };
     }
 
-    const weatherTarget = this.resolveAdminWeatherTarget(ownerId);
-    if (!weatherTarget) {
-      return { status: "failure", detail: "날씨 알림 대상을 찾지 못했습니다." };
-    }
-
     const unavailableSections: string[] = [];
     const partialDetails: string[] = [];
-    const weather = await this.buildWeatherLine(weatherTarget.region, "today");
+    const weather = await this.buildWeatherLine(resolveAdminWeatherRegion(), "today");
 
     if (weather.error) {
       unavailableSections.push("날씨");
@@ -405,12 +363,7 @@ export class PrivateScheduler {
       return { status: "failure", detail: "ADMIN_ID가 설정되지 않았습니다." };
     }
 
-    const target = this.resolveAdminWeatherTarget(ownerId);
-    if (!target) {
-      return { status: "failure", detail: "날씨 알림 대상을 찾지 못했습니다." };
-    }
-
-    const weather = await this.buildWeatherLine(target.region, "tomorrow");
+    const weather = await this.buildWeatherLine(resolveAdminWeatherRegion(), "tomorrow");
     if (weather.error) {
       return { status: "failure", detail: weather.error };
     }

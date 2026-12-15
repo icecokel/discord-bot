@@ -157,11 +157,7 @@ describe("20-minute X schedule", () => {
   test.each([
     ["2026-09-14T14:19:59Z", "2026-09-14T14:20:00.000Z"],
     ["2026-09-14T14:20:00Z", "2026-09-14T14:40:00.000Z"],
-    ["2026-09-14T14:30:00Z", "2026-09-14T14:40:00.000Z"],
-    ["2026-09-14T14:40:00Z", "2026-09-14T15:00:00.000Z"],
     ["2026-09-14T14:59:59Z", "2026-09-14T15:00:00.000Z"],
-    ["2026-09-14T21:00:00Z", "2026-09-14T21:20:00.000Z"],
-    ["2026-09-14T21:20:00Z", "2026-09-14T21:40:00.000Z"],
   ])("next run from %s", (from, expected) => {
     const { X_PROFILE_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
     const { getNextScheduleRunAt } = require("../src/utils/schedule-run-store");

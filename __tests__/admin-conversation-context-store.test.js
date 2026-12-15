@@ -6,13 +6,12 @@ const {
   buildAdminConversationPrompt,
   getAdminConversationEntries,
   clearAdminConversationContext,
-  clearAllAdminConversationContexts,
-  getAdminConversationTurns,
+  resetAdminConversationCacheForTest,
 } = require("../src/core/admin-conversation-context-store");
 
 describe("admin conversation context store", () => {
   beforeEach(() => {
-    clearAllAdminConversationContexts();
+    resetAdminConversationCacheForTest();
   });
 
   test("stores turns per user and channel", () => {
@@ -25,8 +24,8 @@ describe("admin conversation context store", () => {
       assistant: "답변 2",
     });
 
-    expect(getAdminConversationTurns("user-1", "channel-1")).toEqual([
-      { user: "질문 1", assistant: "답변 1" },
+    expect(getAdminConversationEntries("user-1", "channel-1")).toEqual([
+      expect.objectContaining({ user: "질문 1", assistant: "답변 1" }),
     ]);
   });
 
@@ -38,7 +37,7 @@ describe("admin conversation context store", () => {
       });
     }
 
-    const turns = getAdminConversationTurns("user-1", "channel-1");
+    const turns = getAdminConversationEntries("user-1", "channel-1");
     expect(turns).toHaveLength(ADMIN_CONVERSATION_MAX_ENTRIES);
     expect(turns[0].user).toBe("질문 3");
   });
@@ -70,7 +69,7 @@ describe("admin conversation context store", () => {
 
     clearAdminConversationContext("user-1", "channel-1");
 
-    expect(getAdminConversationTurns("user-1", "channel-1")).toEqual([]);
+    expect(getAdminConversationEntries("user-1", "channel-1")).toEqual([]);
   });
 
   test("mixes bot notifications into the conversation in order", () => {
@@ -79,7 +78,6 @@ describe("admin conversation context store", () => {
     appendAdminNotification("user-1", "channel-1", "   ");
 
     expect(getAdminConversationEntries("user-1", "channel-1").map((entry) => entry.type)).toEqual(["turn", "notification"]);
-    expect(getAdminConversationTurns("user-1", "channel-1")).toEqual([{ user: "질문", assistant: "답변" }]);
     const prompt = buildAdminConversationPrompt("user-1", "channel-1", "방금 온 메일 뭐야?", "Claude");
     expect(prompt).toContain("[11. 15. 10:00] 관리자: 질문");
     expect(prompt).toContain("[11. 15. 11:00] 봇 알림(자동 발송): 📬 새 Gmail 1건");
@@ -97,6 +95,6 @@ describe("admin conversation context store", () => {
     expect(entries[0].content.startsWith("0:")).toBe(false);
 
     appendAdminConversationTurn("user-1", "channel-2", { user: "a".repeat(10_000), assistant: "짧은 답" });
-    expect(getAdminConversationTurns("user-1", "channel-2")[0].user).toHaveLength(6_000 + "…(생략)".length);
+    expect(getAdminConversationEntries("user-1", "channel-2")[0].user).toHaveLength(6_000 + "…(생략)".length);
   });
 });

@@ -14,7 +14,7 @@
 const { spawnSync } = require("node:child_process");
 const dotenv = require("dotenv");
 
-const VARIABLE_PATTERN = /(_ENABLED|_MODEL|_TIMEOUT_MS|_REGION|_REPO|_WORKFLOWS|_QUERY|_MAILBOX|_QUIET_HOURS|_HEADLESS|_END_POINT|_DISK_PATHS|_TOOLSETS|_SANDBOX|_APPROVAL_POLICY|_SEARCH)$|^(AI_PROVIDER|TMPDIR)$/;
+const VARIABLE_PATTERN = /(_ENABLED|_MODEL|_TIMEOUT_MS|_REGION|_REPO|_WORKFLOWS|_QUERY|_MAILBOX|_QUIET_HOURS|_HEADLESS|_END_POINT|_DISK_PATHS)$|^TMPDIR$/;
 
 const toGitHubName = (name) => (name.startsWith("GITHUB_") ? `GH_${name.slice(7)}` : name);
 const classify = (name) => (VARIABLE_PATTERN.test(name) ? "variable" : "secret");

@@ -30,7 +30,6 @@ type WeatherComparisonTarget = "today" | "tomorrow";
 export interface ShortTermForecastResult {
   today: TodaySummary;
   tomorrow: DailySummary;
-  dayAfter: DailySummary;
 }
 
 interface KmaResponse<T> {
@@ -205,7 +204,6 @@ export const getShortTermForecast = async (
 
     const todayStr = formatKmaDate(kstTime);
     const tomorrowStr = formatKmaDate(shiftDate(kstTime, 1));
-    const dayAfterStr = formatKmaDate(shiftDate(kstTime, 2));
     const latestTodayTemperatures = readDailyTemperatures(items, todayStr);
     const tomorrowTemperatures = readDailyTemperatures(items, tomorrowStr);
     const previousDate = comparisonTarget === "today" ? shiftDate(kstTime, -1) : kstTime;
@@ -235,18 +233,12 @@ export const getShortTermForecast = async (
     let todayMin = 100;
     const todayPops: number[] = [];
 
-    // 2. 내일/모레 요약
+    // 2. 내일 요약
     let tomorrowMin = 100,
       tomorrowMax = -100;
     const tomorrowSky: { [key: number]: number } = {};
     const tomorrowPty: { [key: number]: number } = {};
     const tomorrowPops: number[] = [];
-
-    let dayAfterMin = 100,
-      dayAfterMax = -100;
-    const dayAfterSky: { [key: number]: number } = {};
-    const dayAfterPty: { [key: number]: number } = {};
-    const dayAfterPops: number[] = [];
 
     items.forEach((item) => {
       const val = Number(item.fcstValue);
@@ -276,23 +268,6 @@ export const getShortTermForecast = async (
         }
         if (item.category === "POP") {
           tomorrowPops.push(val);
-        }
-      }
-
-      // 모레 데이터
-      if (item.fcstDate === dayAfterStr) {
-        if (item.category === "TMP") {
-          if (val > dayAfterMax) dayAfterMax = val;
-          if (val < dayAfterMin) dayAfterMin = val;
-        }
-        if (item.category === "SKY") {
-          dayAfterSky[val] = (dayAfterSky[val] || 0) + 1;
-        }
-        if (item.category === "PTY" && val > 0) {
-          dayAfterPty[val] = (dayAfterPty[val] || 0) + 1;
-        }
-        if (item.category === "POP") {
-          dayAfterPops.push(val);
         }
       }
     });
@@ -366,13 +341,6 @@ export const getShortTermForecast = async (
         sky: getDailyCondition(tomorrowSky, tomorrowPty),
         popMax: tomorrowPops.length > 0 ? Math.max(...tomorrowPops) : 0,
       },
-      dayAfter: {
-        date: dayAfterStr,
-        min: dayAfterMin === 100 ? null : dayAfterMin,
-        max: dayAfterMax === -100 ? null : dayAfterMax,
-        sky: getDailyCondition(dayAfterSky, dayAfterPty),
-        popMax: dayAfterPops.length > 0 ? Math.max(...dayAfterPops) : 0,
-      },
     };
 
     if (comparisonTarget && previousTemperatures) {
@@ -386,56 +354,6 @@ export const getShortTermForecast = async (
     return result;
   } catch (error) {
     console.error("ShortTerm API Error:", error);
-    return null;
-  }
-};
-
-export const getMidTermForecast = async (regId: string): Promise<any> => {
-  if (!regId) return null;
-  try {
-    // 발표 시각(tmFc) 계산 (중기: 06, 18시)
-    const now = new Date();
-    const utc = now.getTime() + now.getTimezoneOffset() * 60000;
-    const kstTime = new Date(utc + 9 * 60 * 60 * 1000);
-    const year = kstTime.getFullYear();
-    const month = String(kstTime.getMonth() + 1).padStart(2, "0");
-    const day = String(kstTime.getDate()).padStart(2, "0");
-    const hours = kstTime.getHours();
-
-    let tmFc = "";
-    if (hours >= 18) tmFc = `${year}${month}${day}1800`;
-    else if (hours >= 6) tmFc = `${year}${month}${day}0600`;
-    else {
-      const yesterday = new Date(kstTime);
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yYear = yesterday.getFullYear();
-      const yMonth = String(yesterday.getMonth() + 1).padStart(2, "0");
-      const yDay = String(yesterday.getDate()).padStart(2, "0");
-      tmFc = `${yYear}${yMonth}${yDay}1800`;
-    }
-
-    const midEndPoint = process.env.WEATHER_MIDDLE_END_POINT;
-    const midApiKey = process.env.WEATHER_MIDDLE_API_KEY;
-
-    const url = `${midEndPoint}/getMidLandFcst?serviceKey=${midApiKey}&pageNo=1&numOfRows=10&dataType=JSON&regId=${regId}&tmFc=${tmFc}`;
-
-    const res = await fetch(url);
-    const data = await parseKmaJsonResponse<any>(res, "MidTerm API");
-    if (!data) return null;
-
-    if (data.response?.header?.resultCode !== "00") {
-      console.error(
-        `MidTerm API Error: ${data.response?.header?.resultMsg || "Unknown"}`,
-      );
-      return null;
-    }
-
-    const item = data.response?.body?.items?.item
-      ? data.response.body.items.item[0]
-      : null;
-    return item; // 3~10일 정보 포함
-  } catch (error) {
-    console.error("MidTerm API Error:", error);
     return null;
   }
 };

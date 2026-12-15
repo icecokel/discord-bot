@@ -17,7 +17,7 @@ jest.mock("../src/utils/schedule-run-store", () => ({
   recordScheduleRunFailure: (...args) => mockFailure(...args),
 }));
 const { runXMonitor } = require("../src/features/x-monitor/x-monitor-service");
-const { isXQuietTime, buildXMessages } = require("../src/features/x-monitor/x-monitor-message");
+const { buildXMessages } = require("../src/features/x-monitor/x-monitor-message");
 const post = (id, text = `Post ${id}`) => ({
   id, text, url: `https://x.com/thsottiaux/status/${id}`,
   textComplete: true, observedAt: "2026-09-14T11:00:00Z",
@@ -47,11 +47,6 @@ afterAll(() => {
   if (previousAdmin === undefined) delete process.env.ADMIN_ID;
   else process.env.ADMIN_ID = previousAdmin;
 });
-
-test.each([
-  ["2026-09-14T13:59:59Z", false], ["2026-09-14T14:00:00Z", true],
-  ["2026-09-14T20:59:59Z", true], ["2026-09-14T21:00:00Z", false],
-])("KST quiet boundary %s", (time, quiet) => expect(isXQuietTime(new Date(time))).toBe(quiet));
 
 test("sends the first collected posts and records only delivered IDs", async () => {
   stored = null;

@@ -3,7 +3,7 @@ const mockFetchBodies = jest.fn();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
 jest.mock("../src/core/ai", () => ({
-  aiService: { generateTextWithProviderOnly: (...args) => mockGenerate(...args) },
+  aiService: { generateText: (...args) => mockGenerate(...args) },
 }));
 jest.mock("../src/features/gmail-monitor/gmail-source", () => ({
   ...jest.requireActual("../src/features/gmail-monitor/gmail-source"),
@@ -25,9 +25,9 @@ const mail = (uid, body = "", extra = {}) => ({
   uid, subject: `메일 ${uid}`, from: "LinkedIn <jobalerts-noreply@linkedin.com>", body,
   receivedAt: `2026-12-16T0${uid}:00:00.000Z`, url: `https://mail.google.com/mail/u/me/#all/${uid}`, ...extra,
 });
-const answer = (value) => mockGenerate.mockResolvedValue({
-  text: JSON.stringify({ mails: [], replies: [], jobs: [], posts: [], ...value }),
-});
+const answer = (value) => mockGenerate.mockResolvedValue(
+  JSON.stringify({ mails: [], replies: [], jobs: [], posts: [], ...value }),
+);
 const job = (id, title = `Frontend ${id}`, company = "회사") => ({ ref: `job:${id}`, company, title, location: "서울" });
 
 const ENV_KEYS = ["GMAIL_ADDRESS", "GMAIL_APP_PASSWORD"];
@@ -124,7 +124,7 @@ test("continues after the last covered mail and ignores other senders", async ()
   ] });
   answer({ jobs: [job(11), job(12)] });
   await sendLinkedInDigest("123", send, clock);
-  expect(JSON.parse(mockGenerate.mock.calls[0][1]).mails.map(({ uid }) => uid)).toEqual([2]);
+  expect(JSON.parse(mockGenerate.mock.calls[0][0]).mails.map(({ uid }) => uid)).toEqual([2]);
   expect(send.mock.calls[0][1][0].content).not.toContain("jobs/view/11");
   expect(mockSave).toHaveBeenCalledWith({ version: 1, lastReceivedAt: "2026-12-16T02:00:00.000Z", sentRefs: ["job:11", "job:12"] });
 });

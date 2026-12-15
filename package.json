@@ -12,10 +12,6 @@
     "dev": "nodemon",
     "build": "esbuild src/index.ts scripts/check-x-profile.ts --bundle --platform=node --minify --outdir=dist --entry-names=[name] --packages=external",
     "start:prod": "node dist/index.js",
-    "pm2:start": "npm run build && pm2 start ecosystem.config.cjs --update-env",
-    "pm2:restart": "npm run build && pm2 restart ecosystem.config.cjs --update-env",
-    "pm2:stop": "pm2 stop ecosystem.config.cjs",
-    "pm2:logs": "pm2 logs discord-bot",
     "type-check": "tsc --noEmit",
     "test": "jest",
     "prepare": "husky",
@@ -35,7 +31,6 @@
   },
   "devDependencies": {
     "@types/node": "^25.0.10",
-    "@types/node-cron": "^3.0.11",
     "esbuild": "^0.27.2",
     "husky": "^9.1.7",
     "jest": "^30.2.0",
