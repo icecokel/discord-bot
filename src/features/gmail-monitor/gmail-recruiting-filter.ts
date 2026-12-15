@@ -34,7 +34,7 @@ export const findRecruitingMails = async (
       "You triage a job seeker's inbox (a Korean frontend/full-stack developer).",
       "Select only mails about hiring that concern them: application or screening results, interview or assignment",
       "scheduling, offers and compensation, recruiters or headhunters proposing a position, and job postings or job",
-      "recommendations from companies or job boards (LinkedIn, Wanted, JobKorea, Remember, company career pages).",
+      "recommendations from companies or job boards (Wanted, JobKorea, Remember, company career pages).",
       "Exclude everything else: newsletters, promotions, courses or bootcamp ads (even if they mention jobs), security",
       "alerts, receipts, CI/GitHub notifications, personal or social mail.",
       `For each selected mail return its uid, a category (${CATEGORY_KEYS.join(", ")}) and one natural Korean`,

@@ -225,6 +225,28 @@ describe("recruiting filter (default)", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  test("drops LinkedIn senders before classification and moves past them", async () => {
+    const from = (uid, address) => ({ ...mail(uid), from: address });
+    mockFindRecruiting.mockResolvedValue(new Map([[103, { category: "posting", summary: "원티드 추천 공고" }]]));
+    mockFetchUpdates.mockResolvedValue({ uidValidity: "7", uidNext: 106, maxUid: 105, omittedCount: 0, messages: [
+      from(101, "LinkedIn <jobs-noreply@linkedin.com>"), from(102, "messages-noreply@e.linkedin.com"),
+      from(103, "LinkedIn 추천 <hi@wanted.co.kr>"), from(104, "A <a@notlinkedin.com>"), from(105, "LinkedIn <a@LinkedIn.com>"),
+    ] });
+    const result = await runGmailMonitor(client, clock);
+    expect(mockFindRecruiting.mock.calls[0][0].map((message) => message.uid)).toEqual([103, 104]);
+    expect(result.detail).toBe("채용 메일 1건 알림 (새 메일 2건 중) · 링크드인 3건 제외");
+    expect(stored.lastUid).toBe(105);
+  });
+
+  test("sends nothing and skips Claude when only LinkedIn mail arrived", async () => {
+    mockFetchUpdates.mockResolvedValue({ uidValidity: "7", uidNext: 102, maxUid: 101, omittedCount: 0,
+      messages: [{ ...mail(101), from: "LinkedIn <jobs-noreply@linkedin.com>" }] });
+    expect(await runGmailMonitor(client, clock)).toEqual({ status: "success", detail: "새 메일 없음 · 링크드인 1건 제외" });
+    expect(mockFindRecruiting).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(stored.lastUid).toBe(101);
+  });
+
   test("does not call Claude when there is no new mail", async () => {
     mockFetchUpdates.mockResolvedValue({ uidValidity: "7", uidNext: 101, maxUid: 100, messages: [], omittedCount: 0 });
     expect(await runGmailMonitor(client, clock)).toEqual({ status: "success", detail: "새 메일 없음" });

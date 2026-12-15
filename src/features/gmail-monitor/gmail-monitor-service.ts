@@ -34,6 +34,9 @@ export const getGmailFilterMode = (): "recruiting" | "all" =>
   process.env.GMAIL_MONITOR_FILTER?.trim().toLowerCase() === "all" ? "all" : "recruiting";
 const DEFAULT_MAILBOX = "INBOX";
 
+// The admin does not want LinkedIn mail at all. Matches the sender address, not the display name.
+const LINKEDIN_SENDER = /@(?:[a-z0-9-]+\.)*linkedin\.com>?\s*$/i;
+
 // Process-wide lock, same as the X monitor; a single bot process is assumed.
 let running = false;
 
@@ -88,7 +91,13 @@ const checkGmail = async (
 ): Promise<GmailMonitorResult> => {
   const stored = loadGmailMonitorState();
   const previous = stored && isSameTarget(stored, config) ? stored : null;
-  const updates = await fetchGmailUpdates(config, previous, MAX_MESSAGES_PER_RUN);
+  const fetched = await fetchGmailUpdates(config, previous, MAX_MESSAGES_PER_RUN);
+  // maxUid still covers the dropped mails, so the checkpoint moves past them.
+  const updates = {
+    ...fetched,
+    messages: fetched.messages.filter((message) => !LINKEDIN_SENDER.test(message.from)),
+  };
+  const linkedinCount = fetched.messages.length - updates.messages.length;
   const checkedAt = now().toISOString();
 
   if (!previous || previous.uidValidity !== updates.uidValidity) {
@@ -110,7 +119,9 @@ const checkGmail = async (
 
   const state: GmailMonitorState = { ...previous, lastCheckedAt: checkedAt };
   const newCount = updates.messages.length + updates.omittedCount;
-  const skipped = updates.omittedCount ? ` · 오래된 ${updates.omittedCount}건은 분류하지 않음` : "";
+  const skipped =
+    (linkedinCount ? ` · 링크드인 ${linkedinCount}건 제외` : "") +
+    (updates.omittedCount ? ` · 오래된 ${updates.omittedCount}건은 분류하지 않음` : "");
   let shown: GmailMessageView[] = updates.messages;
   let header: string | undefined;
 
