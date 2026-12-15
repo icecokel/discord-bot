@@ -33,6 +33,7 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - 채용공고: 매일 07:00, 13:00, 19:00 KST에 공식 채용 사이트를 확인하고 새 공고만 `ADMIN_ID` 관리자 DM으로 보냅니다.
 - GitHub Actions 감시: 10분마다 VSCoke 저장소의 운영 smoke·API 배포 워크플로를 확인하고 새 실패를 `ADMIN_ID` 관리자 DM으로 바로 보냅니다. 아래 [GitHub Actions 실패 감시](#github-actions-실패-감시)를 참고하세요.
 - Gmail 채용 메일: `GMAIL_MONITOR_ENABLED=true`일 때 매시 정각에 새 메일을 확인하고, 봇이 채용 관련 메일만 골라 `ADMIN_ID` 관리자 DM으로 보냅니다. 아래 [Gmail 채용 메일 알림](#gmail-채용-메일-알림)을 참고하세요.
+- 링크드인 정리: Gmail 알림이 켜져 있으면 매일 19:00 KST에 링크드인 메일을 답장할 것, 볼 만한 공고, 읽을 만한 글로 정리해 보냅니다. 아래 [링크드인 하루 정리](#링크드인-하루-정리)를 참고하세요.
 
 #### 알림 큐와 야간 홀드
 
@@ -48,7 +49,7 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - **재시도:** DM 전송이 실패하면 알림은 큐에 남고 1분, 2분, 4분… 최대 30분 간격으로 다시 보냅니다. 소스(Gmail, 채용공고 등)는 다시 실행하지 않습니다. 5분 넘게 기다린 알림에는 생성 시각(`🕐 HH:MM`)이 붙습니다.
 - **완료 기준:** 소스는 알림이 큐 파일에 저장된 순간 처리 완료로 넘어갑니다(Gmail 확인 위치, 채용공고·Actions 이력 등). 큐에 저장하지 못하면 전송 실패로 보고 소스가 다음 주기에 다시 시도합니다. 실행 원장의 "DM 전송"은 "큐 등록"을 뜻하고, 실제 발송 여부는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 봅니다.
 - **한도:** 큐는 최대 300건, 3일까지 보관하고 넘치면 오래된 것부터 버리며 버린 건수를 상태에 남깁니다.
-- **즉시 발송:** 관리자가 직접 요청한 결과(`/관리자 메일확인`, `/관리자 깃트렌드`)는 큐에 넣되 야간에도 바로 보냅니다. 관리자 DM 답변과 배포 후 준비 완료 알림은 큐를 거치지 않습니다.
+- **즉시 발송:** 관리자가 직접 요청한 결과(`/관리자 메일확인`, `/관리자 링크드인`, `/관리자 깃트렌드`)는 큐에 넣되 야간에도 바로 보냅니다. 관리자 DM 답변과 배포 후 준비 완료 알림은 큐를 거치지 않습니다.
 - **X 감시:** 번역, 분할 발송 위치, 발송 메시지 ID 기록을 위해 자체 대기열을 유지하며, 큐를 거치지 않고 발송기가 같은 DM에 함께 실어 보냅니다. 시간 기준은 같습니다(23:00~06:00 수집만, 06:00부터 발송). 큐로 옮기는 작업은 다음 단계입니다.
 - 알림은 실제로 DM이 나간 뒤에 봇의 대화 기억에 들어갑니다.
 
@@ -116,7 +117,7 @@ gh workflow run production-chat-smoke.yml -R icecokel/VSCoke -f force_failure=tr
 `GMAIL_MONITOR_ENABLED=true`로 활성화하면 Gmail IMAP(`imap.gmail.com:993`)에 앱 비밀번호로 접속해 **매시 정각에 한 번** 새 메일을 확인합니다. 메일함은 **읽기 전용**으로 열기 때문에 읽음 표시, 라벨, 삭제 등 Gmail 상태를 바꾸지 않습니다.
 
 - **채용 관련 메일만 보냅니다.** 지난 확인 이후 새 메일(최대 50건)의 제목·보낸 사람·미리보기를 봇(Claude)에 한 번에 보내 분류하고, 지원·전형 결과, 면접·과제 일정, 처우·오퍼, 리크루터·포지션 제안, 채용공고·추천만 고릅니다. 뉴스레터, 광고, 강의 홍보, 보안 알림, 영수증, CI 알림은 보내지 않습니다. 분류에 실패하면 확인 위치를 그대로 두고 다음 정각에 같은 메일을 다시 분류합니다.
-- **링크드인 메일은 보내지 않습니다.** 발신 주소가 `linkedin.com`(하위 도메인 포함)이면 분류 전에 제외하며, `GMAIL_MONITOR_FILTER=all`에서도 같습니다. 관리자 DM에서 봇에게 물어보면 링크드인 메일도 조회할 수 있습니다.
+- **링크드인 메일은 여기서 보내지 않습니다.** 발신 주소가 `linkedin.com`(하위 도메인 포함)이면 분류 전에 제외하고(`GMAIL_MONITOR_FILTER=all`에서도 같음), 대신 하루 한 번 [링크드인 하루 정리](#링크드인-하루-정리)로 보냅니다. 관리자 DM에서 봇에게 물어보면 링크드인 메일도 조회할 수 있습니다.
 - 그 밖의 모든 새 메일을 받으려면 `GMAIL_MONITOR_FILTER=all`로 둡니다(분류 없이 미리보기 표시).
 - DM은 `💼 채용 관련 메일 N건 (새 메일 M건 중)` 아래에 메일마다 제목, 보낸 사람, 받은 시각(KST), `[분류] 한 줄 요약`, Gmail 웹 링크를 담습니다. 50건을 넘는 오래된 메일은 분류하지 않고 건너뜁니다.
 - 첫 확인은 기준선입니다. 그 시점의 메일함 위치(UID)만 저장하고 기존 메일은 보내지 않습니다. 주소·메일함·검색 조건을 바꾸거나 Gmail이 UIDVALIDITY를 바꾸면 다시 기준선을 만듭니다.
@@ -135,6 +136,34 @@ gh workflow run production-chat-smoke.yml -R icecokel/VSCoke -f force_failure=tr
 | `GMAIL_MONITOR_MAILBOX` | `INBOX` | 선택. 확인할 IMAP 메일함입니다. 전체 메일은 `[Gmail]/All Mail`입니다. |
 
 받은편지함에는 프로모션·소셜 탭 메일도 포함되므로, 알림이 많으면 `GMAIL_MONITOR_QUERY=category:primary`로 기본 탭만 받는 것을 권장합니다.
+
+#### 링크드인 하루 정리
+
+`GMAIL_MONITOR_ENABLED=true`이면 매일 19:00 KST에 지난 정리 이후의 링크드인 메일 본문을 봇(Claude)이 한 번에 읽고 내용만 뽑아 보냅니다. 같은 시각의 새 채용공고 알림과 한 DM으로 합쳐집니다.
+
+```text
+🔗 링크드인 하루 정리 · 12. 16. (수) · 메일 6통
+
+💬 답장할 것 1
+1. 보낸 사람 (회사) - 무엇을 원하는지 한 줄
+<Gmail 링크>
+
+📌 볼 만한 공고 2
+1. 회사 · 직무 · 지역
+<공고 링크>
+
+💡 읽을 만한 글 1
+1. 작성자 - 핵심 한 줄
+<글 링크>
+
+👥 그 외: 관심 밖 공고 4 · 1촌 신청 1 · 프로필 조회·검색 1
+```
+
+- **답장할 것**은 사람이 직접 보낸 메시지만(최대 10건), **공고**는 프론트엔드·풀스택·Product·AX 엔지니어 위주로(최대 5건), **글**은 개발·AI·채용 관련만(최대 3건) 고릅니다. 해당 내용이 없는 항목은 표시하지 않고, 세 항목이 모두 비면 DM을 보내지 않습니다.
+- 한 번 보낸 공고와 글은 `linkedin-digest-history.json`에 기억해 다시 보내지 않습니다. 링크는 메일에 실제로 있던 공고·글 번호로만 만듭니다.
+- 첫 실행은 최근 24시간을 정리합니다. 실패하면 확인 위치를 그대로 두고 다음 실행 때 다시 정리하며, 최대 3일 전 메일(최신 30통)까지만 거슬러 갑니다.
+- `/관리자 링크드인`으로 즉시 받을 수 있습니다. 이때 정리한 메일은 19:00 정리에 다시 나오지 않습니다.
+- 끄려면 `LINKEDIN_DIGEST_ENABLED=false`를 둡니다.
 
 #### X 업데이트 감시
 
@@ -185,7 +214,7 @@ npm run check:x-profile -- --translate
 
 ### 상태 데이터
 
-운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `user-preferences.json`, `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
+운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `user-preferences.json`, `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `linkedin-digest-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
 
 ### 관리자 명령어
 
@@ -205,6 +234,7 @@ npm run check:x-profile -- --translate
 | `/관리자 채용공고` | 현재 감시 직군 채용공고를 즉시 조회합니다. |
 | `/관리자 X확인` | X 게시물을 즉시 확인합니다. 야간에는 발송을 보류합니다. |
 | `/관리자 메일확인` | Gmail 새 메일을 즉시 확인하고 채용 관련 메일만 DM으로 보냅니다(평소에는 매시 정각 자동). |
+| `/관리자 링크드인` | 링크드인 새 메일을 정리해 즉시 DM으로 받습니다. |
 | `/관리자 깃트렌드` | GitHub 트렌딩 Top 10을 즉시 DM으로 받습니다. |
 | `/질문 <질문>` | 관리자 AI 답변을 생성합니다. |
 
@@ -279,7 +309,7 @@ npm run check:x-profile -- --translate
 
 AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anthropic-ai/sdk` 연동 방식과 동일하게 `ANTHROPIC_API_KEY`를 서버에서만 사용하며, 기본 모델은 `claude-sonnet-5-5`, 제한 시간은 45초, SDK 자동 재시도는 0회입니다.
 
-깃 트렌드 요약, 채용 메일 분류, X 감시 번역은 관리자 대화의 공급자 선택과 관계없이 Claude를 사용하며 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
+깃 트렌드 요약, 채용 메일 분류, 링크드인 정리, X 감시 번역은 관리자 대화의 공급자 선택과 관계없이 Claude를 사용하며 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
 
 환경변수는 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-설정)에, 응답·오류·첨부 처리 방식은 [Claude provider 문서](documents/claude-api-provider.md)에 정리했습니다.
 

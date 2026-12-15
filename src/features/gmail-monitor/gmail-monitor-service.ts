@@ -15,7 +15,7 @@ import {
   GMAIL_SCHEDULE,
   isGmailMonitorEnabled,
 } from "../../core/scheduler/schedule-definitions";
-import { fetchGmailUpdates } from "./gmail-source";
+import { fetchGmailUpdates, isLinkedInSender } from "./gmail-source";
 import type { GmailConfig } from "./gmail-source";
 import { buildGmailNotificationChunks } from "./gmail-message";
 import type { GmailMessageView } from "./gmail-message";
@@ -33,9 +33,6 @@ const MAX_MESSAGES_PER_RUN = 50;
 export const getGmailFilterMode = (): "recruiting" | "all" =>
   process.env.GMAIL_MONITOR_FILTER?.trim().toLowerCase() === "all" ? "all" : "recruiting";
 const DEFAULT_MAILBOX = "INBOX";
-
-// The admin does not want LinkedIn mail at all. Matches the sender address, not the display name.
-const LINKEDIN_SENDER = /@(?:[a-z0-9-]+\.)*linkedin\.com>?\s*$/i;
 
 // Process-wide lock, same as the X monitor; a single bot process is assumed.
 let running = false;
@@ -92,10 +89,11 @@ const checkGmail = async (
   const stored = loadGmailMonitorState();
   const previous = stored && isSameTarget(stored, config) ? stored : null;
   const fetched = await fetchGmailUpdates(config, previous, MAX_MESSAGES_PER_RUN);
+  // LinkedIn mail goes out once a day as its own digest (linkedin-digest), never here.
   // maxUid still covers the dropped mails, so the checkpoint moves past them.
   const updates = {
     ...fetched,
-    messages: fetched.messages.filter((message) => !LINKEDIN_SENDER.test(message.from)),
+    messages: fetched.messages.filter((message) => !isLinkedInSender(message.from)),
   };
   const linkedinCount = fetched.messages.length - updates.messages.length;
   const checkedAt = now().toISOString();

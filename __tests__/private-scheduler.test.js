@@ -7,6 +7,14 @@ const mockSendGitHubTrending = jest.fn();
 jest.mock("../src/features/github-trending/github-trending-service", () => ({
   sendGitHubTrending: (...args) => mockSendGitHubTrending(...args),
 }));
+const mockSendLinkedInDigest = jest.fn();
+jest.mock("../src/features/linkedin-digest/linkedin-digest-service", () => ({
+  sendLinkedInDigest: (...args) => mockSendLinkedInDigest(...args),
+}));
+const mockRunGmailMonitor = jest.fn();
+jest.mock("../src/features/gmail-monitor/gmail-monitor-service", () => ({
+  runGmailMonitor: (...args) => mockRunGmailMonitor(...args),
+}));
 jest.mock("../src/features/x-monitor/x-monitor-service", () => ({ runXMonitor: (...args) => mockRunXMonitor(...args) }));
 const mockCronSchedule = jest.fn();
 const mockGetShortTermForecast = jest.fn();
@@ -60,6 +68,7 @@ const {
   GITHUB_ACTIONS_SCHEDULE,
   GITHUB_TRENDING_SCHEDULE,
   JOB_POSTINGS_SCHEDULE,
+  LINKEDIN_DIGEST_SCHEDULE,
   MORNING_BRIEFING_SCHEDULE,
   SCHEDULE_DEFINITIONS,
   TOMORROW_WEATHER_SCHEDULE,
@@ -762,7 +771,39 @@ describe("private scheduler morning briefing", () => {
     expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([...SCHEDULE_DEFINITIONS, GITHUB_ACTIONS_SCHEDULE]);
   });
 
+  test("sends the LinkedIn digest at 19:00 KST in the same DM as job postings", async () => {
+    const previous = process.env.GMAIL_MONITOR_ENABLED;
+    process.env.GMAIL_MONITOR_ENABLED = "true";
+    try {
+      mockCheckForNewJobPostings.mockResolvedValue({
+        newPostings: [{ id: "1" }], initializedCompanies: [], successfulCompanyCount: 5, totalPostingCount: 100, failures: [],
+      });
+      mockBuildJobPostingNotificationChunks.mockReturnValue([{ content: "채용공고", postings: [] }]);
+      mockSendLinkedInDigest.mockImplementation(async (ownerId, deliver) => {
+        await deliver(ownerId, [{ content: "🔗 링크드인" }]);
+        return { status: "success", detail: "메일 5통 정리" };
+      });
+      const send = jest.fn().mockResolvedValue({ id: "1", channelId: "dm" });
+      const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
+      await scheduler.runDueSchedules(new Date("2026-07-18T09:00:00Z")); // 18:00 KST
+      expect(mockSendLinkedInDigest).not.toHaveBeenCalled();
+      await scheduler.runDueSchedules(new Date("2026-07-18T10:00:00Z"));
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0].content).toBe("채용공고\n\n🔗 링크드인");
+      expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(LINKEDIN_DIGEST_SCHEDULE, "success", "메일 5통 정리");
+
+      process.env.LINKEDIN_DIGEST_ENABLED = "false";
+      await scheduler.runDueSchedules(new Date("2026-07-19T10:00:00Z"));
+      expect(mockSendLinkedInDigest).toHaveBeenCalledTimes(1);
+    } finally {
+      delete process.env.LINKEDIN_DIGEST_ENABLED;
+      if (previous === undefined) delete process.env.GMAIL_MONITOR_ENABLED;
+      else process.env.GMAIL_MONITOR_ENABLED = previous;
+    }
+  });
+
   test("uses the expected schedule definitions", () => {
+    expect(LINKEDIN_DIGEST_SCHEDULE.cron).toBe("0 19 * * *");
     expect(GITHUB_TRENDING_SCHEDULE.cron).toBe("0 10 * * *");
     expect(GITHUB_ACTIONS_SCHEDULE.cron).toBe("*/10 * * * *");
     expect(GITHUB_ACTIONS_SCHEDULE.minutes).toEqual([0, 10, 20, 30, 40, 50]);

@@ -1,6 +1,7 @@
 import { runXMonitor } from "../../features/x-monitor/x-monitor-service";
 import { runGmailMonitor } from "../../features/gmail-monitor/gmail-monitor-service";
 import { sendGitHubTrending } from "../../features/github-trending/github-trending-service";
+import { sendLinkedInDigest } from "../../features/linkedin-digest/linkedin-digest-service";
 import { runGitHubActionsMonitor } from "../../features/github-actions-monitor/github-actions-monitor-service";
 import cron from "node-cron";
 import { Client } from "discord.js";
@@ -132,6 +133,7 @@ export class PrivateScheduler {
             // 실패 알림도 큐에 쌓이고, 큐는 23:00~06:00에 홀드됐다가 06:00에 발송된다.
             case "github-actions": return runGitHubActionsMonitor(send);
             case "github-trending": return sendGitHubTrending(process.env.ADMIN_ID, send);
+            case "linkedin-digest": return this.sendLinkedInDigest(send);
             default: throw new Error(`알 수 없는 스케줄: ${definition.id}`);
           }
         });
@@ -203,6 +205,12 @@ export class PrivateScheduler {
       }
       console.error(`[PrivateScheduler] ${definition.label} 실패:`, detail);
     }
+  }
+
+  private async sendLinkedInDigest(send: NotificationSender): Promise<ScheduleTaskResult> {
+    const { status, detail } = await sendLinkedInDigest(process.env.ADMIN_ID, send);
+    // Skipped means the admin's manual run is already producing the same digest.
+    return { status: status === "skipped" ? "success" : status, detail };
   }
 
   private resolveAdminWeatherTarget(ownerId: string):

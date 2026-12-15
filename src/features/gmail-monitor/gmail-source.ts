@@ -50,6 +50,16 @@ export interface GmailMessageDetail extends GmailMessage {
   bodyTruncated: boolean;
 }
 
+export interface GmailMessageBody extends GmailMessage {
+  /** Full readable text, links included. */
+  body: string;
+}
+
+const LINKEDIN_SENDER = /@(?:[a-z0-9-]+\.)*linkedin\.com>?\s*$/i;
+
+/** Matches the sender address, not the display name. */
+export const isLinkedInSender = (from: string): boolean => LINKEDIN_SENDER.test(from);
+
 const SNIPPET_LENGTH = 180;
 const SNIPPET_DOWNLOAD_BYTES = 8 * 1024;
 const BODY_DOWNLOAD_BYTES = 128 * 1024;
@@ -323,6 +333,37 @@ export const searchGmail = async (
       return { mailbox, totalMatches: uids.length, messages };
     });
   });
+
+/** Reads the newest `limit` matches in All Mail with their bodies, oldest first. */
+export const fetchGmailBodies = async (
+  config: GmailConfig,
+  query: string,
+  limit: number,
+): Promise<{ messages: GmailMessageBody[]; omittedCount: number }> =>
+  withGmail(config, async (client) => withMailbox(client, await findAllMailPath(client), async () => {
+    const uids = ((await client.search({ gmraw: query }, { uid: true })) || []).sort((a, b) => a - b);
+    const selected = uids.slice(-limit);
+    if (!selected.length) return { messages: [], omittedCount: 0 };
+    const fetched = await client.fetchAll(
+      selected.join(","),
+      { uid: true, envelope: true, internalDate: true, bodyStructure: true },
+      { uid: true },
+    );
+    fetched.sort((a, b) => a.uid - b.uid);
+    const messages: GmailMessageBody[] = [];
+    for (const message of fetched) {
+      const body = await downloadBodyText(client, message.uid, message.bodyStructure, BODY_DOWNLOAD_BYTES);
+      messages.push({
+        uid: message.uid,
+        subject: message.envelope?.subject?.trim() || "(제목 없음)",
+        from: formatAddress(message.envelope?.from),
+        receivedAt: toIsoDate(message.internalDate || message.envelope?.date),
+        url: gmailMessageUrl(config.address, message.emailId),
+        body: body ? (body.html ? htmlToText(body.text) : body.text.trim()) : "",
+      });
+    }
+    return { messages, omittedCount: uids.length - selected.length };
+  }));
 
 /** Reads one message from All Mail by the UID that searchGmail returned. */
 export const readGmail = async (

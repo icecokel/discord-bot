@@ -83,6 +83,8 @@ VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다.
 
 Gmail 채용 메일 알림(매시 정각, 봇이 채용 관련 메일만 골라 발송)은 `GMAIL_MONITOR_ENABLED=true`, `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`(Google 앱 비밀번호)를 모두 둘 때 등록된다. 알림 대상을 좁히려면 `GMAIL_MONITOR_QUERY`(예: `category:primary`)를 둔다. 배포 후 `/관리자 메일확인`을 실행해 `기준선 생성` 응답을 확인하고, 자신에게 테스트 메일을 보낸 뒤 다시 실행해 DM이 오는지 확인한다. 자세한 동작은 [README](../README.md#gmail-채용-메일-알림)에 있다. `GMAIL_ADDRESS`와 `GMAIL_APP_PASSWORD`만 있어도 관리자 DM의 Claude가 메일을 읽기 전용으로 조회하며, 끄려면 `GMAIL_AI_ENABLED=false`를 둔다.
 
+링크드인 메일은 위 알림에서 빠지고 매일 19:00에 하루 정리로 발송된다. Gmail 알림과 함께 켜지며, 이것만 끄려면 `LINKEDIN_DIGEST_ENABLED=false`를 둔다. 배포 후 `/관리자 링크드인`으로 즉시 확인할 수 있다.
+
 ## 운영 전환
 
 - OCI 앱 번들·의존성·ARM64 Chromium을 준비하고 운영 `.env` 권한을 600으로 설정한다. Discord REST 인증, Claude 응답, 단기 날씨, 네이버 API는 준비 단계에서 확인했다.
