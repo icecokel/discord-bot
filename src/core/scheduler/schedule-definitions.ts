@@ -5,9 +5,7 @@ export interface ScheduleDefinition {
     | "job-postings"
     | "x-profile"
     | "github-actions"
-    | "gmail"
-    | "github-trending"
-    | "linkedin-digest";
+    | "github-trending";
   label: string;
   cron: string;
   hour: number;
@@ -84,39 +82,11 @@ export const GITHUB_ACTIONS_SCHEDULE: ScheduleDefinition = {
   timezone: "Asia/Seoul",
 };
 
-// 채용 관련 메일은 급하지 않으므로 매시 정각에 한 번 모아서 확인한다.
-export const GMAIL_SCHEDULE: ScheduleDefinition = {
-  id: "gmail",
-  label: "Gmail 채용 메일",
-  cron: "0 * * * *",
-  hour: 0,
-  hours: Array.from({ length: 24 }, (_, hour) => hour),
-  minute: 0,
-  timezone: "Asia/Seoul",
-};
-
-// 저녁 채용공고 알림과 같은 시각이라 한 DM으로 묶인다.
-export const LINKEDIN_DIGEST_SCHEDULE: ScheduleDefinition = {
-  id: "linkedin-digest",
-  label: "링크드인 정리",
-  cron: "0 19 * * *",
-  hour: 19,
-  minute: 0,
-  timezone: "Asia/Seoul",
-};
-
 export const isXMonitorEnabled = (): boolean => process.env.X_MONITOR_ENABLED === "true";
 
 // 공개 데이터라 비밀값 없이 동작하므로 기본 활성화하고, 명시적으로 끌 때만 비활성화한다.
 export const isGitHubTrendingEnabled = (): boolean =>
   !/^(false|0|off|no)$/i.test(process.env.GITHUB_TRENDING_ENABLED?.trim() || "");
-
-export const isGmailMonitorEnabled = (): boolean => process.env.GMAIL_MONITOR_ENABLED === "true";
-
-// Gmail 알림에서 뺀 링크드인 메일을 대신 정리하므로 Gmail 알림과 함께 켜지고, 이것만 따로 끌 수 있다.
-export const isLinkedInDigestEnabled = (): boolean =>
-  isGmailMonitorEnabled() &&
-  !/^(false|0|off|no)$/i.test(process.env.LINKEDIN_DIGEST_ENABLED?.trim() || "");
 
 // 공개 저장소라 토큰 없이 동작하므로 기본 활성화하고, 명시적으로 끌 때만 비활성화한다.
 export const isGitHubActionsMonitorEnabled = (): boolean =>
@@ -126,7 +96,5 @@ export const getEnabledScheduleDefinitions = (): ScheduleDefinition[] => [
   ...SCHEDULE_DEFINITIONS,
   ...(isXMonitorEnabled() ? [X_PROFILE_SCHEDULE] : []),
   ...(isGitHubActionsMonitorEnabled() ? [GITHUB_ACTIONS_SCHEDULE] : []),
-  ...(isGmailMonitorEnabled() ? [GMAIL_SCHEDULE] : []),
   ...(isGitHubTrendingEnabled() ? [GITHUB_TRENDING_SCHEDULE] : []),
-  ...(isLinkedInDigestEnabled() ? [LINKEDIN_DIGEST_SCHEDULE] : []),
 ];

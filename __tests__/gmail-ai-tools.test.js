@@ -1,22 +1,21 @@
 const mockSearch = jest.fn();
 const mockRead = jest.fn();
-jest.mock("../src/features/gmail-monitor/gmail-source", () => ({
-  ...jest.requireActual("../src/features/gmail-monitor/gmail-source"),
+jest.mock("../src/features/gmail/gmail-source", () => ({
+  ...jest.requireActual("../src/features/gmail/gmail-source"),
   searchGmail: (...args) => mockSearch(...args),
   readGmail: (...args) => mockRead(...args),
 }));
 
-const { getGmailAiTools } = require("../src/features/gmail-monitor/gmail-ai-tools");
+const { getGmailAiTools } = require("../src/features/gmail/gmail-ai-tools");
 const { buildClaudeAdminOptions } = require("../src/core/natural-language-router");
 
-const ENV_KEYS = ["GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "GMAIL_AI_ENABLED", "GMAIL_MONITOR_ENABLED"];
+const ENV_KEYS = ["GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "GMAIL_AI_ENABLED"];
 const previousEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.GMAIL_ADDRESS = "me@gmail.com";
   process.env.GMAIL_APP_PASSWORD = "abcd efgh ijkl mnop";
   delete process.env.GMAIL_AI_ENABLED;
-  delete process.env.GMAIL_MONITOR_ENABLED;
 });
 afterAll(() => {
   for (const key of ENV_KEYS) {
@@ -27,7 +26,7 @@ afterAll(() => {
 
 const tool = (name) => getGmailAiTools().find((candidate) => candidate.name === name);
 
-test("offers read-only mail tools whenever credentials exist, independent of the DM monitor", () => {
+test("offers read-only mail tools whenever credentials exist", () => {
   expect(getGmailAiTools().map((candidate) => candidate.name)).toEqual(["search_gmail", "read_gmail"]);
   process.env.GMAIL_AI_ENABLED = "false";
   expect(getGmailAiTools()).toEqual([]);

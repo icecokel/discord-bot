@@ -1,6 +1,6 @@
 # Claude API provider
 
-관리자 DM, `/질문`, 깃 트렌드 요약, 채용 메일 분류, 링크드인 정리, X 감시 번역은 Claude를 사용한다. 로컬 `resume-bullet-editor`의 서버 연동과 같이 공식 `@anthropic-ai/sdk`의 Messages API를 호출한다.
+관리자 DM, `/질문`, 깃 트렌드 요약, X 감시 번역은 Claude를 사용한다. 로컬 `resume-bullet-editor`의 서버 연동과 같이 공식 `@anthropic-ai/sdk`의 Messages API를 호출한다.
 
 ## 설정
 
@@ -15,7 +15,7 @@ CLAUDE_TIMEOUT_MS=45000
 
 - `systemInstruction`은 API의 `system`으로 전달하며 사용자 원문과 분리한다.
 - `config.maxOutputTokens`는 `max_tokens`로 전달한다. 지정하지 않으면 4096이다.
-- 깃 트렌드 요약, 채용 메일 분류, 링크드인 정리, X 번역은 `output_config.format`의 JSON 스키마를 지정하며, 기존 한국어·내용 검증도 유지한다.
+- 깃 트렌드 요약과 X 번역은 `output_config.format`의 JSON 스키마를 지정하며, 기존 한국어·내용 검증도 유지한다.
 - `stop_reason=end_turn`인 완성된 텍스트만 반환한다. 잘림, 거절, 빈 응답은 실패 처리한다.
 - 인증, 요청 한도, 제한 시간 오류는 안전한 안내로 바꾼다. SDK 오류 원문과 요청 데이터는 출력하지 않는다.
 

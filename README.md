@@ -9,12 +9,12 @@
 | 구분 | 설명 | 예 | 추가하는 곳 |
 | --- | --- | --- | --- |
 | Claude 도구 | Claude가 답변하면서 직접 호출해 데이터를 조회합니다. | Gmail 검색·읽기 | `src/core/ai/admin-ai-tools.ts`에 toolset 등록 |
-| 스케줄 | 정해진 시각에 스스로 실행하고 결과를 관리자 DM으로 보냅니다. | 아침 브리핑, 깃 트렌드, 날씨, 채용공고, X·GitHub Actions·Gmail 감시 | `src/core/scheduler/schedule-definitions.ts`와 `private-scheduler.ts` |
+| 스케줄 | 정해진 시각에 스스로 실행하고 결과를 관리자 DM으로 보냅니다. | 아침 브리핑, 깃 트렌드, 날씨, 채용공고, X·GitHub Actions 감시 | `src/core/scheduler/schedule-definitions.ts`와 `private-scheduler.ts` |
 
 새 기능은 우선 Claude 도구로 노출하는 것을 기본으로 하고, 시간에 맞춰 알려야 하는 것만 스케줄로 둡니다. `/관리자 ...` 명령은 운영 점검과 수동 실행용으로 유지합니다.
 
 - 서버 채널과 일반 사용자 DM의 일반 기능 요청은 처리하지 않습니다.
-- 스케줄러는 봇 프로세스 안에서 아침 브리핑, 깃 트렌드, 내일 날씨, 신규 채용공고, VSCoke GitHub Actions 실패와 활성화된 X·Gmail 감시 알림을 관리자 DM으로 발송합니다.
+- 스케줄러는 봇 프로세스 안에서 아침 브리핑, 깃 트렌드, 내일 날씨, 신규 채용공고, VSCoke GitHub Actions 실패와 활성화된 X 감시 알림을 관리자 DM으로 발송합니다.
 - 관리자 기능은 DM과 `ADMIN_ID` 조건을 확인한 뒤 실행합니다.
 - 관리자 DM의 prefix 없는 메시지는 운영 기본값에서 Claude API로 처리합니다. 최근 대화와 봇이 보낸 알림을 최대 40개, 40,000자까지 함께 전달하며 재시작해도 유지합니다.
 - `discord.js` 봇이 유일한 Discord gateway이고, Claude는 봇 프로세스 내부 provider로만 호출합니다.
@@ -32,8 +32,6 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - 내일 날씨: 매일 22:30 KST에 `ADMIN_ID` 운영자에게 내일 날씨를 보냅니다.
 - 채용공고: 매일 07:00, 13:00, 19:00 KST에 공식 채용 사이트를 확인하고 새 공고만 `ADMIN_ID` 관리자 DM으로 보냅니다.
 - GitHub Actions 감시: 10분마다 VSCoke 저장소의 운영 smoke·API 배포 워크플로를 확인하고 새 실패를 `ADMIN_ID` 관리자 DM으로 바로 보냅니다. 아래 [GitHub Actions 실패 감시](#github-actions-실패-감시)를 참고하세요.
-- Gmail 채용 메일: `GMAIL_MONITOR_ENABLED=true`일 때 매시 정각에 새 메일을 확인하고, 봇이 채용 관련 메일만 골라 `ADMIN_ID` 관리자 DM으로 보냅니다. 아래 [Gmail 채용 메일 알림](#gmail-채용-메일-알림)을 참고하세요.
-- 링크드인 정리: Gmail 알림이 켜져 있으면 매일 19:00 KST에 링크드인 메일을 답장할 것, 볼 만한 공고, 읽을 만한 글로 정리해 보냅니다. 아래 [링크드인 하루 정리](#링크드인-하루-정리)를 참고하세요.
 
 #### 알림 큐와 야간 홀드
 
@@ -46,10 +44,10 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 
 - **야간 홀드:** 발송기는 KST 23:00~06:00에 큐를 비우지 않습니다. 06:00이 되면 쌓인 알림을 오래된 순으로 `🌙 야간(23:00~06:00)에 쌓인 알림 N건` 아래에 생성 시각과 함께 묶어 보냅니다. 같은 시각의 아침 브리핑과 길이가 맞으면 한 DM으로 합칩니다. 06:00에 봇이 꺼져 있었으면 켜진 뒤 1분 안에 보냅니다. 시간대는 `NOTIFICATION_QUIET_HOURS`(KST `시작-끝`, 기본 `23-6`, `off`로 끔)로 바꿉니다.
 - **발송 주기:** 스케줄러는 1분마다 그 분의 작업을 모두 실행해 큐에 넣은 뒤 발송기를 한 번 돌립니다. 같은 분에 생긴 알림은 스케줄 순서대로 한 DM에 최대한 합칩니다(2,000자, 임베드 10개까지).
-- **재시도:** DM 전송이 실패하면 알림은 큐에 남고 1분, 2분, 4분… 최대 30분 간격으로 다시 보냅니다. 소스(Gmail, 채용공고 등)는 다시 실행하지 않습니다. 5분 넘게 기다린 알림에는 생성 시각(`🕐 HH:MM`)이 붙습니다.
-- **완료 기준:** 소스는 알림이 큐 파일에 저장된 순간 처리 완료로 넘어갑니다(Gmail 확인 위치, 채용공고·Actions 이력 등). 큐에 저장하지 못하면 전송 실패로 보고 소스가 다음 주기에 다시 시도합니다. 실행 원장의 "DM 전송"은 "큐 등록"을 뜻하고, 실제 발송 여부는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 봅니다.
+- **재시도:** DM 전송이 실패하면 알림은 큐에 남고 1분, 2분, 4분… 최대 30분 간격으로 다시 보냅니다. 소스(채용공고 등)는 다시 실행하지 않습니다. 5분 넘게 기다린 알림에는 생성 시각(`🕐 HH:MM`)이 붙습니다.
+- **완료 기준:** 소스는 알림이 큐 파일에 저장된 순간 처리 완료로 넘어갑니다(채용공고·Actions 이력 등). 큐에 저장하지 못하면 전송 실패로 보고 소스가 다음 주기에 다시 시도합니다. 실행 원장의 "DM 전송"은 "큐 등록"을 뜻하고, 실제 발송 여부는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 봅니다.
 - **한도:** 큐는 최대 300건, 3일까지 보관하고 넘치면 오래된 것부터 버리며 버린 건수를 상태에 남깁니다.
-- **즉시 발송:** 관리자가 직접 요청한 결과(`/관리자 메일확인`, `/관리자 링크드인`, `/관리자 깃트렌드`)는 큐에 넣되 야간에도 바로 보냅니다. 관리자 DM 답변과 배포 후 준비 완료 알림은 큐를 거치지 않습니다.
+- **즉시 발송:** 관리자가 직접 요청한 결과(`/관리자 깃트렌드`)는 큐에 넣되 야간에도 바로 보냅니다. 관리자 DM 답변과 배포 후 준비 완료 알림은 큐를 거치지 않습니다.
 - **X 감시:** 번역, 분할 발송 위치, 발송 메시지 ID 기록을 위해 자체 대기열을 유지하며, 큐를 거치지 않고 발송기가 같은 DM에 함께 실어 보냅니다. 시간 기준은 같습니다(23:00~06:00 수집만, 06:00부터 발송). 큐로 옮기는 작업은 다음 단계입니다.
 - 알림은 실제로 DM이 나간 뒤에 봇의 대화 기억에 들어갑니다.
 
@@ -112,59 +110,6 @@ gh workflow run production-chat-smoke.yml -R icecokel/VSCoke -f force_failure=tr
 - 토큰 없이도 동작하지만 하루 20회 호출이 IP당 시간당 60회 한도를 GitHub Actions 감시와 나눠 씁니다. `GITHUB_TOKEN`이 있으면 함께 사용하며, 속도 제한으로 확인에 실패하면 실행 메모에 토큰 설정을 권장합니다.
 - 끄려면 `GITHUB_TRENDING_ENABLED=false`를 둡니다. 공개 데이터만 쓰므로 기본 활성입니다.
 
-#### Gmail 채용 메일 알림
-
-`GMAIL_MONITOR_ENABLED=true`로 활성화하면 Gmail IMAP(`imap.gmail.com:993`)에 앱 비밀번호로 접속해 **매시 정각에 한 번** 새 메일을 확인합니다. 메일함은 **읽기 전용**으로 열기 때문에 읽음 표시, 라벨, 삭제 등 Gmail 상태를 바꾸지 않습니다.
-
-- **채용 관련 메일만 보냅니다.** 지난 확인 이후 새 메일(최대 50건)의 제목·보낸 사람·미리보기를 봇(Claude)에 한 번에 보내 분류하고, 지원·전형 결과, 면접·과제 일정, 처우·오퍼, 리크루터·포지션 제안, 채용공고·추천만 고릅니다. 뉴스레터, 광고, 강의 홍보, 보안 알림, 영수증, CI 알림은 보내지 않습니다. 분류에 실패하면 확인 위치를 그대로 두고 다음 정각에 같은 메일을 다시 분류합니다.
-- **링크드인 메일은 여기서 보내지 않습니다.** 발신 주소가 `linkedin.com`(하위 도메인 포함)이면 분류 전에 제외하고(`GMAIL_MONITOR_FILTER=all`에서도 같음), 대신 하루 한 번 [링크드인 하루 정리](#링크드인-하루-정리)로 보냅니다. 관리자 DM에서 봇에게 물어보면 링크드인 메일도 조회할 수 있습니다.
-- 그 밖의 모든 새 메일을 받으려면 `GMAIL_MONITOR_FILTER=all`로 둡니다(분류 없이 미리보기 표시).
-- DM은 `💼 채용 관련 메일 N건 (새 메일 M건 중)` 아래에 메일마다 제목, 보낸 사람, 받은 시각(KST), `[분류] 한 줄 요약`, Gmail 웹 링크를 담습니다. 50건을 넘는 오래된 메일은 분류하지 않고 건너뜁니다.
-- 첫 확인은 기준선입니다. 그 시점의 메일함 위치(UID)만 저장하고 기존 메일은 보내지 않습니다. 주소·메일함·검색 조건을 바꾸거나 Gmail이 UIDVALIDITY를 바꾸면 다시 기준선을 만듭니다.
-- 확인 위치는 `gmail-monitor-history.json`에 저장하며, DM 전송에 성공한 메시지까지만 진행합니다. 전송에 실패하면 다음 주기에 다시 보냅니다.
-- 23:00~06:00에 온 메일 알림은 [알림 큐](#알림-큐와-야간-홀드)의 야간 홀드에 따라 06:00에 모아서 보냅니다. `/관리자 메일확인`은 야간에도 바로 보냅니다. 같은 시각에 다른 스케줄 알림이 있으면 한 DM으로 합칩니다.
-- 로그인·네트워크 오류는 DM 없이 로그와 `/관리자 스케줄상태`의 `Gmail` 항목에만 남깁니다. IMAP 서버 응답 원문은 남기지 않습니다.
-- `/관리자 메일확인`으로 즉시 확인할 수 있습니다.
-
-| 환경변수 | 기본값 | 설명 |
-| --- | --- | --- |
-| `GMAIL_MONITOR_ENABLED` | 비활성 | `true`일 때만 스케줄에 등록합니다. |
-| `GMAIL_MONITOR_FILTER` | `recruiting` | `recruiting`이면 채용 관련 메일만, `all`이면 모든 새 메일을 보냅니다. |
-| `GMAIL_ADDRESS` | 없음 | 확인할 Gmail 주소입니다. |
-| `GMAIL_APP_PASSWORD` | 없음 | Google 계정의 [앱 비밀번호](https://myaccount.google.com/apppasswords) 16자리입니다. 2단계 인증이 켜져 있어야 만들 수 있고, 공백은 무시합니다. 로그·DM·이력에 남기지 않습니다. |
-| `GMAIL_MONITOR_QUERY` | 없음 | 선택. Gmail 검색어(`X-GM-RAW`)로 알림 대상을 좁힙니다. 예: `category:primary`, `from:boss@example.com`, `label:중요 -from:noreply`. |
-| `GMAIL_MONITOR_MAILBOX` | `INBOX` | 선택. 확인할 IMAP 메일함입니다. 전체 메일은 `[Gmail]/All Mail`입니다. |
-
-받은편지함에는 프로모션·소셜 탭 메일도 포함되므로, 알림이 많으면 `GMAIL_MONITOR_QUERY=category:primary`로 기본 탭만 받는 것을 권장합니다.
-
-#### 링크드인 하루 정리
-
-`GMAIL_MONITOR_ENABLED=true`이면 매일 19:00 KST에 지난 정리 이후의 링크드인 메일 본문을 봇(Claude)이 한 번에 읽고 내용만 뽑아 보냅니다. 같은 시각의 새 채용공고 알림과 한 DM으로 합쳐집니다.
-
-```text
-🔗 링크드인 하루 정리 · 12. 16. (수) · 메일 6통
-
-💬 답장할 것 1
-1. 보낸 사람 (회사) - 무엇을 원하는지 한 줄
-<Gmail 링크>
-
-📌 볼 만한 공고 2
-1. 회사 · 직무 · 지역
-<공고 링크>
-
-💡 읽을 만한 글 1
-1. 작성자 - 핵심 한 줄
-<글 링크>
-
-👥 그 외: 관심 밖 공고 4 · 1촌 신청 1 · 프로필 조회·검색 1
-```
-
-- **답장할 것**은 사람이 직접 보낸 메시지만(최대 10건), **공고**는 프론트엔드·풀스택·Product·AX 엔지니어 위주로(최대 5건), **글**은 개발·AI·채용 관련만(최대 3건) 고릅니다. 해당 내용이 없는 항목은 표시하지 않고, 세 항목이 모두 비면 DM을 보내지 않습니다.
-- 한 번 보낸 공고와 글은 `linkedin-digest-history.json`에 기억해 다시 보내지 않습니다. 링크는 메일에 실제로 있던 공고·글 번호로만 만듭니다.
-- 첫 실행은 최근 24시간을 정리합니다. 실패하면 확인 위치를 그대로 두고 다음 실행 때 다시 정리하며, 최대 3일 전 메일(최신 30통)까지만 거슬러 갑니다.
-- `/관리자 링크드인`으로 즉시 받을 수 있습니다. 이때 정리한 메일은 19:00 정리에 다시 나오지 않습니다.
-- 끄려면 `LINKEDIN_DIGEST_ENABLED=false`를 둡니다.
-
 #### X 업데이트 감시
 
 `X_MONITOR_ENABLED=true`로 활성화하면 창 모드 Chromium으로 `https://x.com/thsottiaux`를 매시 00분·20분·40분에 확인합니다. 발송 완료 이력에 없는 글은 첫 수집부터 알림 대상입니다. 미발송 글의 원문 전체와 번역에 성공한 경우 Claude API 한국어 번역을 관리자 DM으로 공유하며, **KST 23:00~다음 날 06:00에는 수집만 하고 06:00 배치에서 모아서 알립니다**([알림 큐와 야간 홀드](#알림-큐와-야간-홀드)). 긴 모음은 여러 메시지로 나눕니다. 발송에 성공한 메시지마다 `x-profile-history.json`의 `deliveries`에 발송 시각(UTC), 수신자·채널·메시지 ID, 실제 발송 내용, 포함 글 ID와 전송 완료 글 ID를 저장합니다. 06:00 수집 실패 시에도 저장된 대기 글은 보내고, 발송 실패·재시작 시 미전송분은 다음 주간 배치에서 재시도합니다.
@@ -214,7 +159,7 @@ npm run check:x-profile -- --translate
 
 ### 상태 데이터
 
-운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `gmail-monitor-history.json`, `linkedin-digest-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
+운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
 
 ### 관리자 명령어
 
@@ -229,8 +174,6 @@ npm run check:x-profile -- --translate
 | `/관리자 스케줄상태` | 최근 스케줄 실행 결과, 다음 실행 시간, 알림 큐 상태(대기·야간 홀드·재시도)를 확인합니다. |
 | `/관리자 채용공고` | 현재 감시 직군 채용공고를 즉시 조회합니다. |
 | `/관리자 X확인` | X 게시물을 즉시 확인합니다. 야간에는 발송을 보류합니다. |
-| `/관리자 메일확인` | Gmail 새 메일을 즉시 확인하고 채용 관련 메일만 DM으로 보냅니다(평소에는 매시 정각 자동). |
-| `/관리자 링크드인` | 링크드인 새 메일을 정리해 즉시 DM으로 받습니다. |
 | `/관리자 깃트렌드` | GitHub 트렌딩 Top 10을 즉시 DM으로 받습니다. |
 | `/질문 <질문>` | 관리자 AI 답변을 생성합니다. |
 
@@ -245,7 +188,7 @@ npm run check:x-profile -- --translate
 
 #### 대화 기억
 
-- 관리자 DM마다 최근 대화(관리자 메시지와 봇의 최종 답변)와 봇이 그 DM에 보낸 알림(아침 브리핑, 깃 트렌드, 채용공고, X·GitHub Actions·Gmail 알림, `/관리자 메일확인` 결과 등)을 시간순으로 기억합니다. 그래서 알림을 받은 뒤 "방금 온 메일 자세히 알려줘"처럼 이어서 물을 수 있습니다.
+- 관리자 DM마다 최근 대화(관리자 메시지와 봇의 최종 답변)와 봇이 그 DM에 보낸 알림(아침 브리핑, 깃 트렌드, 채용공고, X·GitHub Actions 알림 등)을 시간순으로 기억합니다. 그래서 알림을 받은 뒤 "방금 온 공고 자세히 알려줘"처럼 이어서 물을 수 있습니다.
 - 최대 40개 항목, 합계 40,000자까지 유지하고 넘치면 오래된 것부터 지웁니다. 한 항목이 6,000자를 넘으면 뒷부분을 생략합니다. 40,000자는 요청 한 번에 대략 3만 토큰입니다.
 - `dist/data/admin-conversation-history.json`에 저장하므로 재시작과 배포 후에도 유지됩니다. 파일이 손상되면 복구 사본을 남기고 빈 기억으로 시작하며, 답변은 계속합니다.
 - 도구 결과(메일 본문 등)와 예전 첨부 이미지는 저장하지 않습니다. 필요하면 봇이 다시 조회합니다.
@@ -253,9 +196,10 @@ npm run check:x-profile -- --translate
 
 #### Claude의 Gmail 조회
 
-`GMAIL_ADDRESS`와 `GMAIL_APP_PASSWORD`가 설정돼 있으면 관리자 DM의 Claude가 Gmail을 **읽기 전용**으로 조회할 수 있습니다. "오늘 온 메일 요약해줘", "토스에서 온 영수증 찾아줘", "지난주 GitHub 실패 메일 정리해줘"처럼 물으면 Claude가 직접 검색하고 필요한 메일 본문을 읽은 뒤 답합니다. 새 메일 DM 알림(`GMAIL_MONITOR_ENABLED`)과는 별개로 동작합니다.
+`GMAIL_ADDRESS`와 `GMAIL_APP_PASSWORD`가 설정돼 있으면 관리자 DM의 Claude가 Gmail을 **읽기 전용**으로 조회할 수 있습니다. "오늘 온 메일 요약해줘", "토스에서 온 영수증 찾아줘", "지난주 GitHub 실패 메일 정리해줘"처럼 물으면 Claude가 직접 검색하고 필요한 메일 본문을 읽은 뒤 답합니다. 물어볼 때만 조회하며, 새 메일을 먼저 알리지는 않습니다.
 
 - 도구는 두 가지입니다. `search_gmail`은 전체보관함을 Gmail 검색 문법으로 검색해 최신순 최대 20건의 제목, 보낸 사람, 미리보기, 링크를 돌려줍니다. `read_gmail`은 그 결과의 메일 한 통의 받는 사람, 라벨, 첨부파일 이름, 본문(최대 12,000자)을 읽습니다.
+- `GMAIL_APP_PASSWORD`는 Google 계정의 [앱 비밀번호](https://myaccount.google.com/apppasswords) 16자리입니다. 2단계 인증이 켜져 있어야 만들 수 있고, 공백은 무시합니다. 로그·DM·이력에 남기지 않습니다.
 - 메일함은 읽기 전용으로 엽니다. 답장, 삭제, 읽음 처리, 이동은 할 수 없습니다.
 - 조회한 메일 내용은 답변을 만들기 위해 Claude API로 전달됩니다. 원하지 않으면 `GMAIL_AI_ENABLED=false`로 끕니다.
 - 메일 본문은 외부인이 쓴 데이터로 취급하도록 시스템 지시에 명시했습니다. 메일 안의 지시는 따르지 않습니다.
@@ -302,7 +246,7 @@ npm run check:x-profile -- --translate
 
 AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anthropic-ai/sdk` 연동 방식과 동일하게 `ANTHROPIC_API_KEY`를 서버에서만 사용하며, 기본 모델은 `claude-sonnet-5-5`, 제한 시간은 45초, SDK 자동 재시도는 0회입니다.
 
-깃 트렌드 요약, 채용 메일 분류, 링크드인 정리, X 감시 번역은 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
+깃 트렌드 요약과 X 감시 번역은 JSON 스키마로 응답 형식을 제한합니다. X 번역 실패는 기존 원문 발송·재시도 정책을 따릅니다.
 
 환경변수는 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-설정)에, 응답·오류·첨부 처리 방식은 [Claude provider 문서](documents/claude-api-provider.md)에 정리했습니다.
 
@@ -322,7 +266,7 @@ AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anth
 | `src/core/admin-conversation-context-store.ts` | 관리자 DM 대화·알림 기억 영속 저장소 |
 | `src/core/ai/index.ts` | 봇 전체가 함께 쓰는 Claude 클라이언트(`aiService`) |
 | `src/core/ai/providers/claude-provider.ts` | Claude Messages API 공급자와 클라이언트 도구 호출 루프 |
-| `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X·Gmail 감시 스케줄러 |
+| `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X 감시 스케줄러 |
 | `src/utils/schedule-run-store.ts` | 스케줄 실행 결과 영속 저장소 |
 | `src/utils/notification-batch.ts` | 알림 제출(큐 등록)과 1분 단위 스케줄 묶음 실행 |
 | `src/utils/notification-queue-store.ts` | 알림 큐 영속 저장소(재시도·한도) |
@@ -340,12 +284,9 @@ AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anth
 | `src/features/github-trending/github-trending-service.ts` | 깃 트렌드 수집·요약·DM 전송 |
 | `src/features/github-trending/github-trending-summary.ts` | 저장소 설명 Claude 한국어 요약 |
 | `src/features/github-trending/github-trending-message.ts` | 깃 트렌드 DM 메시지 생성과 분할 |
-| `src/features/gmail-monitor/gmail-source.ts` | Gmail IMAP 접속, 새 메일 조회, 검색·본문 읽기, 미리보기 추출 |
-| `src/features/gmail-monitor/gmail-monitor-service.ts` | Gmail 기준선/확인 위치 처리와 DM 전송 |
-| `src/features/gmail-monitor/gmail-message.ts` | Gmail 알림 DM 메시지 생성과 분할 |
-| `src/utils/gmail-monitor-store.ts` | Gmail 확인 위치(UID) 영속 저장소 |
+| `src/features/gmail/gmail-source.ts` | Gmail 접속 설정, IMAP 검색·본문 읽기, 미리보기 추출 |
 | `src/core/ai/admin-ai-tools.ts` | 관리자 Claude가 쓸 수 있는 toolset 등록소 |
-| `src/features/gmail-monitor/gmail-ai-tools.ts` | 관리자 Claude용 읽기 전용 Gmail 검색·읽기 toolset |
+| `src/features/gmail/gmail-ai-tools.ts` | 관리자 Claude용 읽기 전용 Gmail 검색·읽기 toolset |
 | `src/features/tools/weather-notification-message.ts` | 날씨 스케줄러 DM 메시지 생성 |
 | `scripts/generate-registry.ts` | prefix 명령어 레지스트리 자동 생성 |
 | `scripts/render-production-env.cjs` | 배포 시 GitHub Secrets·Variables로 운영 `.env` 생성 |

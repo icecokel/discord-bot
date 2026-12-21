@@ -1,5 +1,5 @@
 import type { AiToolset } from "./providers/base-provider";
-import { getGmailToolset } from "../../features/gmail-monitor/gmail-ai-tools";
+import { getGmailToolset } from "../../features/gmail/gmail-ai-tools";
 
 /**
  * Registry of toolsets the admin Claude can use. The bot's other capabilities are either

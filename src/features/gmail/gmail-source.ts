@@ -1,11 +1,9 @@
 import { ImapFlow } from "imapflow";
-import type { MessageStructureObject, SearchObject } from "imapflow";
+import type { MessageStructureObject } from "imapflow";
 
 export interface GmailConfig {
   address: string;
   appPassword: string;
-  mailbox: string;
-  query: string;
 }
 
 export interface GmailMessage {
@@ -15,22 +13,6 @@ export interface GmailMessage {
   receivedAt?: string;
   snippet?: string;
   url?: string;
-}
-
-export interface GmailUpdates {
-  uidValidity: string;
-  uidNext: number;
-  /** Highest UID among the new messages, or the previous checkpoint when nothing is new. */
-  maxUid: number;
-  /** New messages in ascending UID order, limited to the newest `limit`. */
-  messages: GmailMessage[];
-  /** New messages left out because of `limit`. */
-  omittedCount: number;
-}
-
-export interface GmailCheckpoint {
-  uidValidity: string;
-  lastUid: number;
 }
 
 export interface GmailSearchResult {
@@ -50,15 +32,22 @@ export interface GmailMessageDetail extends GmailMessage {
   bodyTruncated: boolean;
 }
 
-export interface GmailMessageBody extends GmailMessage {
-  /** Full readable text, links included. */
-  body: string;
-}
+export const getGmailConfig = (): GmailConfig | null => {
+  const address = process.env.GMAIL_ADDRESS?.trim();
+  // Google shows app passwords in groups of four separated by spaces.
+  const appPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+  return address && appPassword ? { address, appPassword } : null;
+};
 
-const LINKEDIN_SENDER = /@(?:[a-z0-9-]+\.)*linkedin\.com>?\s*$/i;
-
-/** Matches the sender address, not the display name. */
-export const isLinkedInSender = (from: string): boolean => LINKEDIN_SENDER.test(from);
+export const describeGmailError = (error: unknown): string => {
+  // Never forward raw IMAP responses: they can echo account details.
+  const err = error as { authenticationFailed?: boolean; code?: string } | undefined;
+  if (err?.authenticationFailed) {
+    return "Gmail 로그인 실패: GMAIL_ADDRESS와 앱 비밀번호, IMAP 사용 설정을 확인하세요.";
+  }
+  const code = typeof err?.code === "string" && /^[A-Za-z_]{2,40}$/.test(err.code) ? ` (${err.code})` : "";
+  return `Gmail 확인 실패${code}: 네트워크와 IMAP 설정을 확인하세요.`;
+};
 
 const SNIPPET_LENGTH = 180;
 const SNIPPET_DOWNLOAD_BYTES = 8 * 1024;
@@ -190,7 +179,7 @@ const downloadSnippet = async (
     const body = await downloadBodyText(client, uid, structure, SNIPPET_DOWNLOAD_BYTES);
     return (body && toSnippet(body.text, body.html)) || undefined;
   } catch {
-    // The preview is optional; the notification still carries subject and sender.
+    // The preview is optional; the result still carries subject and sender.
     return undefined;
   }
 };
@@ -240,66 +229,6 @@ const findAllMailPath = async (client: ImapFlow): Promise<string> => {
   return mailboxes.find((mailbox) => mailbox.specialUse === "\\All")?.path || "INBOX";
 };
 
-export const fetchGmailUpdates = async (
-  config: GmailConfig,
-  checkpoint: GmailCheckpoint | null,
-  limit: number,
-): Promise<GmailUpdates> =>
-  withGmail(config, (client) => withMailbox(client, config.mailbox, async () => {
-    const mailbox = client.mailbox;
-    if (!mailbox) throw new Error("Gmail 메일함을 열지 못했습니다.");
-    const uidValidity = mailbox.uidValidity.toString();
-    const base = {
-      uidValidity,
-      uidNext: mailbox.uidNext,
-      messages: [],
-      omittedCount: 0,
-    };
-
-    // No usable checkpoint: report the mailbox position only, so old mail is never sent.
-    if (!checkpoint || checkpoint.uidValidity !== uidValidity) {
-      return { ...base, maxUid: Math.max(0, mailbox.uidNext - 1) };
-    }
-
-    const search: SearchObject = { uid: `${checkpoint.lastUid + 1}:*` };
-    if (config.query) search.gmraw = config.query;
-    const found = await client.search(search, { uid: true });
-    // "N:*" always matches the newest message, even when its UID is below N.
-    const uids = (found || [])
-      .filter((uid) => uid > checkpoint.lastUid)
-      .sort((a, b) => a - b);
-    if (!uids.length) {
-      return { ...base, maxUid: checkpoint.lastUid };
-    }
-
-    const selected = uids.slice(-limit);
-    const fetched = await client.fetchAll(
-      selected.join(","),
-      { uid: true, envelope: true, internalDate: true, bodyStructure: true },
-      { uid: true },
-    );
-    fetched.sort((a, b) => a.uid - b.uid);
-
-    const messages: GmailMessage[] = [];
-    for (const message of fetched) {
-      messages.push({
-        uid: message.uid,
-        subject: message.envelope?.subject?.trim() || "(제목 없음)",
-        from: formatAddress(message.envelope?.from),
-        receivedAt: toIsoDate(message.internalDate || message.envelope?.date),
-        snippet: await downloadSnippet(client, message.uid, message.bodyStructure),
-        url: gmailMessageUrl(config.address, message.emailId),
-      });
-    }
-
-    return {
-      ...base,
-      maxUid: uids[uids.length - 1],
-      messages,
-      omittedCount: uids.length - selected.length,
-    };
-  }));
-
 /** Searches All Mail with Gmail search syntax and returns the newest matches first. */
 export const searchGmail = async (
   config: GmailConfig,
@@ -333,37 +262,6 @@ export const searchGmail = async (
       return { mailbox, totalMatches: uids.length, messages };
     });
   });
-
-/** Reads the newest `limit` matches in All Mail with their bodies, oldest first. */
-export const fetchGmailBodies = async (
-  config: GmailConfig,
-  query: string,
-  limit: number,
-): Promise<{ messages: GmailMessageBody[]; omittedCount: number }> =>
-  withGmail(config, async (client) => withMailbox(client, await findAllMailPath(client), async () => {
-    const uids = ((await client.search({ gmraw: query }, { uid: true })) || []).sort((a, b) => a - b);
-    const selected = uids.slice(-limit);
-    if (!selected.length) return { messages: [], omittedCount: 0 };
-    const fetched = await client.fetchAll(
-      selected.join(","),
-      { uid: true, envelope: true, internalDate: true, bodyStructure: true },
-      { uid: true },
-    );
-    fetched.sort((a, b) => a.uid - b.uid);
-    const messages: GmailMessageBody[] = [];
-    for (const message of fetched) {
-      const body = await downloadBodyText(client, message.uid, message.bodyStructure, BODY_DOWNLOAD_BYTES);
-      messages.push({
-        uid: message.uid,
-        subject: message.envelope?.subject?.trim() || "(제목 없음)",
-        from: formatAddress(message.envelope?.from),
-        receivedAt: toIsoDate(message.internalDate || message.envelope?.date),
-        url: gmailMessageUrl(config.address, message.emailId),
-        body: body ? (body.html ? htmlToText(body.text) : body.text.trim()) : "",
-      });
-    }
-    return { messages, omittedCount: uids.length - selected.length };
-  }));
 
 /** Reads one message from All Mail by the UID that searchGmail returned. */
 export const readGmail = async (

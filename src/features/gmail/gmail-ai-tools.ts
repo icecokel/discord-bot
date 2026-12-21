@@ -1,6 +1,5 @@
 import type { AiTool, AiToolset } from "../../core/ai/providers/base-provider";
-import { describeGmailError, getGmailConfig } from "./gmail-monitor-service";
-import { readGmail, searchGmail } from "./gmail-source";
+import { describeGmailError, getGmailConfig, readGmail, searchGmail } from "./gmail-source";
 
 const DEFAULT_SEARCH_LIMIT = 10;
 const MAX_SEARCH_LIMIT = 20;
