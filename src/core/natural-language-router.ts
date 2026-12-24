@@ -6,7 +6,8 @@ import {
 } from "./admin-conversation-context-store";
 import { buildDiscordMessageContext, getDiscordImageUrls, hasDiscordAttachments } from "./discord-message-context";
 import { getAdminAiToolsets } from "./ai/admin-ai-tools";
-import type { AiTool } from "./ai/providers/base-provider";
+import { sendLongMessage } from "../utils/long-message";
+import type { AiTool } from "./ai/ai-types";
 
 const FINDING_INFO_MESSAGE = "필요한 정보를 찾고 있습니다...";
 const ORGANIZING_ANSWER_MESSAGE = "답변을 정리하고 있습니다...";
@@ -22,50 +23,6 @@ const isAdminDmMessage = (message: Message): boolean => {
       message.author.id === process.env.ADMIN_ID &&
       message.channel.type === ChannelType.DM,
   );
-};
-
-const sendLongReply = async (
-  message: Message,
-  initialMessage: Pick<Message, "edit">,
-  text: string,
-): Promise<void> => {
-  const chunks = text.match(/[\s\S]{1,1900}/g) || [];
-  if (chunks.length === 0) {
-    await initialMessage.edit("답변을 생성하지 못했습니다.");
-    return;
-  }
-
-  const firstChunk = chunks[0];
-  if (!firstChunk) {
-    await initialMessage.edit("답변을 생성하지 못했습니다.");
-    return;
-  }
-
-  await initialMessage.edit(firstChunk);
-  for (let i = 1; i < chunks.length; i++) {
-    const chunk = chunks[i];
-    if (chunk) {
-      await (message.channel as any).send(chunk);
-    }
-  }
-};
-
-const sendLongChannelMessage = async (
-  message: Message,
-  text: string,
-): Promise<void> => {
-  const chunks = text.match(/[\s\S]{1,1900}/g) || [];
-
-  if (chunks.length === 0) {
-    await (message.channel as any).send("답변을 생성하지 못했습니다.");
-    return;
-  }
-
-  for (const chunk of chunks) {
-    if (chunk) {
-      await (message.channel as any).send(chunk);
-    }
-  }
 };
 
 const editProgressMessage = async (
@@ -87,7 +44,7 @@ const ASSISTANT_LABEL = "Claude";
 const CLAUDE_ADMIN_SYSTEM_PROMPT = `너는 디스코드 봇 관리자 DM에서 동작하는 한국어 AI 비서다.
 제공된 메시지, 최근 대화, 첨부 이미지를 바탕으로 정확하고 간결하게 답변한다.
 웹 검색, 브라우저, 터미널, 서버 및 로컬 파일 접근 도구는 제공되지 않는다.
-직접 조사하거나 작업을 실행했다고 말하지 않는다. 실시간 확인이나 실행이 필요하면 관리자에게 필요한 자료나 실행 방법을 안내한다.
+실제로 하지 않은 조사나 작업을 실행했다고 말하지 않는다. 제공된 도구로 할 수 없는 확인이나 실행이 필요하면 관리자에게 필요한 자료나 실행 방법을 안내한다.
 민감정보 값은 출력하지 말고 설정 여부나 키 이름 정도로만 설명한다.
 최종 Discord 응답 전송은 디스코드 봇이 담당한다.`;
 
@@ -98,22 +55,23 @@ const formatKstNow = (): string =>
     timeStyle: "short",
   }).format(new Date());
 
-const CLAUDE_TOOLS_PREAMBLE = `아래 도구를 쓸 수 있다. 위 문장의 "도구는 제공되지 않는다"는 여기 나열한 도구에는 적용되지 않는다.
+const CLAUDE_TOOLS_PREAMBLE = `아래 도구를 쓸 수 있다.
 도구 결과로 확인할 수 있는 질문은 추측하지 말고 도구로 확인한 뒤 답한다. 관련 없는 질문에는 도구를 쓰지 않는다.
 도구 결과의 시각이 UTC이면 KST로 바꿔 말한다.`;
 
 // Claude is the core of the bot: every data source it can consult is registered as a toolset.
 export const buildClaudeAdminOptions = (): { systemInstruction: string; tools?: AiTool[] } => {
   const toolsets = getAdminAiToolsets();
-  if (!toolsets.length) return { systemInstruction: CLAUDE_ADMIN_SYSTEM_PROMPT };
+  const toolInstructions = toolsets.length
+    ? [CLAUDE_TOOLS_PREAMBLE, ...toolsets.map((toolset) => `[${toolset.name}]\n${toolset.guidance}`)]
+    : [];
   return {
     systemInstruction: [
       CLAUDE_ADMIN_SYSTEM_PROMPT,
-      CLAUDE_TOOLS_PREAMBLE,
-      ...toolsets.map((toolset) => `[${toolset.name}]\n${toolset.guidance}`),
+      ...toolInstructions,
       `현재 시각(KST): ${formatKstNow()}`,
     ].join("\n\n"),
-    tools: toolsets.flatMap((toolset) => toolset.tools),
+    ...(toolsets.length ? { tools: toolsets.flatMap((toolset) => toolset.tools) } : {}),
   };
 };
 
@@ -169,13 +127,13 @@ const answerWithAdminAi = async (
   if (firstOutcome.kind === "background") {
     await editProgressMessage(waitMessage, BACKGROUND_NOTICE_MESSAGE);
     void answerPromise
-      .then((text) => sendLongChannelMessage(message, text))
+      .then((text) => sendLongMessage(message, text))
       .catch(async (error: any) => {
         console.error(
           "[NaturalLanguage] 백그라운드 관리자 AI 답변 실패:",
           error.message,
         );
-        await sendLongChannelMessage(
+        await sendLongMessage(
           message,
           "관리자 AI 작업이 완료되지 못했습니다. 범위를 줄여 다시 요청해주세요.",
         );
@@ -190,7 +148,7 @@ const answerWithAdminAi = async (
 
   if (firstOutcome.kind === "answer") {
     await editProgressMessage(waitMessage, ORGANIZING_ANSWER_MESSAGE);
-    await sendLongReply(message, waitMessage, firstOutcome.text);
+    await sendLongMessage(message, firstOutcome.text, waitMessage);
     return true;
   }
 

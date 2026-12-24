@@ -1,4 +1,4 @@
-import type { AiToolset } from "./providers/base-provider";
+import type { AiToolset } from "./ai-types";
 import { getGmailToolset } from "../../features/gmail/gmail-ai-tools";
 
 /**

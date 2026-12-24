@@ -37,7 +37,7 @@ export const registerAdminCommand = (
   handler: AdminHandler,
   description: string = "No description",
 ): void => {
-  // 접두사 없이 명령어 이름 자체로 등록
+  // 이름만 등록한다. 입력에 붙는 "/"나 "!"는 handleAdminCommand가 떼어 낸다.
   adminCommands.set(name.toLowerCase(), { handler, description });
 };
 
@@ -97,13 +97,11 @@ export const handleAdminCommand = async (
 ): Promise<boolean> => {
   const content = message.content.trim();
 
-  const args = content.split(/ +/);
-  let commandName = args[0].toLowerCase();
+  // 접두사가 없는 문장은 "데이터 분석 도와줘"처럼 명령어 이름으로 시작해도 Claude가 답한다.
+  if (!content.startsWith("/") && !content.startsWith("!")) return false;
 
-  // 접두사 처리: "/" 또는 "!" 로 시작하면 제거
-  if (commandName.startsWith("/") || commandName.startsWith("!")) {
-    commandName = commandName.slice(1);
-  }
+  const args = content.slice(1).split(/ +/);
+  let commandName = args[0].toLowerCase();
 
   // "/관리자 <명령어>" 형태 처리
   let subArgsStart = 1;

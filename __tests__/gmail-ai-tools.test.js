@@ -64,4 +64,5 @@ test("admin Claude gets the mail tools and untrusted-content guidance only when 
   const withoutTools = buildClaudeAdminOptions();
   expect(withoutTools.tools).toBeUndefined();
   expect(withoutTools.systemInstruction).not.toContain("search_gmail");
+  expect(withoutTools.systemInstruction).toContain("현재 시각(KST)");
 });

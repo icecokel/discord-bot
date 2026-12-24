@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { AiTool, BaseProvider, IGenerationOptions } from "./base-provider";
+import type { AiTool, GenerationOptions } from "../ai-types";
 
 export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5";
 // Each round is one API call; a mail question normally needs a search and a read or two.
@@ -34,14 +34,10 @@ const runTool = async (
   }
 };
 
-export class ClaudeProvider extends BaseProvider {
-  constructor(config: any = {}) {
-    super(config);
-  }
-
+export class ClaudeProvider {
   async generateText(
     prompt: string,
-    options: IGenerationOptions = {},
+    options: GenerationOptions = {},
   ): Promise<string> {
     const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY가 설정되지 않았습니다.");
