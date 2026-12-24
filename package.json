@@ -27,7 +27,7 @@
     "dotenv": "^17.2.3",
     "imapflow": "^2.11.0",
     "node-cron": "^4.2.1",
-    "playwright": "1.63.0"
+    "playwright": "1.66.1"
   },
   "devDependencies": {
     "@types/node": "^25.0.10",
