@@ -251,7 +251,7 @@ test("batches X with weather and records the actual combined DM only after deliv
   await runNotificationBatch(client, [
     deliver => deliver("123", [{ content: "☀️ 오늘 날씨" }]),
     async deliver => { result = await runXMonitor(client, clock("2026-09-14T21:00:00Z"), deliver); },
-  ]);
+  ], { now: clock("2026-09-14T21:00:00Z") });
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0][0].content).toContain("오늘 날씨");
   expect(send.mock.calls[0][0].content).toContain("야간 업데이트");
