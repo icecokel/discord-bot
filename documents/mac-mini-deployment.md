@@ -31,6 +31,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
 
 - **할 수 없는 것:** 모든 `sudo`(패키지 설치, systemd unit 변경, 러너 재시작 포함), 포트 포워딩, 다른 프로젝트(`/srv/vscoke-api`)와 관리자 홈(`/home/ubuntu`) 접근. 필요하면 인프라 관리자 작업으로 요청한다. 관리자 접속(`oci-01`, ubuntu)은 쓰지 않는다.
 - 배포는 `main` push로 도는 GitHub Actions `Deploy to OCI`로만 한다. **`main` push가 곧 운영 배포다.** 서버에서 `dist/`·`node_modules/`를 직접 바꾸지 않는다.
+- **Node는 배포로 바뀌지 않는다.** 보안 업데이트는 `.local/node`를 직접 교체하고 봇을 재시작한다. 2026-12-24에 26.7.0에서 26.15.1로 교체했고, 이전 버전은 `.local/node-26.7.0`에 남겨 두었다.
 - `.env`의 토큰·API 키 원문을 출력하거나 기록하지 않는다.
 - Mac의 봇 LaunchAgent(`com.icecokel.discord-bot`)는 꺼 둔다. 켜면 같은 토큰으로 중복 로그인된다.
 - 서버를 바꾼 작업은 이 문서에 반영한다.
@@ -38,7 +39,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
 ## OCI 배포 경로
 
 1. GitHub의 `main` push를 춘천 OCI의 러너가 수신한다. 러너는 봇과 별도 systemd 서비스로 실행한다.
-2. [워크플로](../.github/workflows/main.yml)는 러너 checkout에서 운영 Node.js 26.7.0으로 의존성 설치, 명령 레지스트리 생성, 테스트, 타입 검사, 빌드를 수행한다.
+2. [워크플로](../.github/workflows/main.yml)는 러너 checkout에서 운영 Node.js 26.15.1로 의존성 설치, 명령 레지스트리 생성, 테스트, 타입 검사, 빌드를 수행한다.
 3. [배포 스크립트](../scripts/deploy-oci.sh)는 OCI 로컬에서 운영 의존성을 준비하고 번들 두 개와 패키지 명세를 교체한다. 운영 설정은 앱 경로의 `.env`, 운영 이력은 `dist/data`, Chromium과 X 인증 상태는 `.local`에 보존한다.
 4. systemd가 봇을 재시작하면 **새 실행의 journal**에서 Discord 로그인을 확인한다. 게시 도중 실패하면 이전 번들과 의존성으로 복구한다. 복구 후 헬스 확인까지 실패하면 CI 오류 출력에 백업 경로가 표시된다.
 
