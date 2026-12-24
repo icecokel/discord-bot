@@ -74,7 +74,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot 'cat .env' |
 
 Discord 로그인과 관리자 알림은 `DISCORD_BOT_TOKEN`과 `ADMIN_ID`를 사용한다. Claude는 `ANTHROPIC_API_KEY`를 사용하며 X 감시는 `X_MONITOR_ENABLED=true`일 때 등록된다. OCI에서는 Xvfb의 창 모드를 사용한다. 인증 파일은 `.local/x-auth-state.json`에 둔다.
 
-X 감시 브라우저는 크로미움 자체 샌드박스로 실행한다. Ubuntu 24.04는 AppArmor 프로필이 없으면 샌드박스에 필요한 기능을 막으므로, 프로필이 없는 동안에는 로그에 `[XMonitor] 샌드박스를 쓸 수 없어`를 남기고 샌드박스 없이 실행한다. 브라우저에는 토큰이 든 환경변수를 넘기지 않는다. 프로필은 [OCI 준비 스크립트](../scripts/prepare-oci-system.sh)가 설치하며, 이미 운영 중인 서버에는 **관리자 계정**으로 저장소에서 다음 명령을 한 번 실행한다. 재배포나 재시작 없이 다음 X 확인부터 적용된다.
+X 감시 브라우저는 크로미움 자체 샌드박스로 실행한다. Ubuntu 24.04는 AppArmor 프로필이 없으면 샌드박스에 필요한 기능을 막으므로, 프로필이 없는 동안에는 로그에 `[XMonitor] 샌드박스를 쓸 수 없어`를 남기고 샌드박스 없이 실행한다. 브라우저에는 토큰이 든 환경변수를 넘기지 않는다. 프로필은 [OCI 준비 스크립트](../scripts/prepare-oci-system.sh)가 설치하며, 이미 운영 중인 서버에는 **관리자 계정**으로 저장소에서 다음 명령을 한 번 실행한다. 재배포나 재시작 없이 다음 X 확인부터 적용된다. 현재 서버에는 2026-12-25에 설치했다.
 
 ```bash
 ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01 \
