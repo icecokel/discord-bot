@@ -339,6 +339,8 @@ npm run verify
 
 `git push` 전에는 Husky 훅이, PR에서는 GitHub 호스팅 러너가 `npm run verify`를 실행합니다. 공개 저장소이므로 PR 코드는 운영 서버의 러너에서 돌리지 않습니다.
 
+`package.json`의 `overrides`는 테스트·개발 도구(jest, nodemon)가 쓰는 `glob`과 `minimatch`를 보안 수정 버전으로 올립니다. 두 도구가 수정 버전을 직접 쓰게 되면 지웁니다.
+
 로컬 실행(`src/` 변경 시 재시작):
 
 ```bash
