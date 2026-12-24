@@ -1,0 +1,11 @@
+# Lets the X monitor's Chromium use its own sandbox. Ubuntu 24.04 blocks the user namespaces
+# the sandbox needs unless a profile allows them; this grants only that, like Ubuntu's own
+# "chrome" profile. Installed to /etc/apparmor.d/discord-bot-chromium by prepare-oci-system.sh.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile discord-bot-chromium /srv/discord-bot/.local/ms-playwright/chromium-*/chrome-linux*/chrome flags=(unconfined) {
+  userns,
+
+  include if exists <local/discord-bot-chromium>
+}

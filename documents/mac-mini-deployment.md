@@ -74,6 +74,14 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot 'cat .env' |
 
 Discord 로그인과 관리자 알림은 `DISCORD_BOT_TOKEN`과 `ADMIN_ID`를 사용한다. Claude는 `ANTHROPIC_API_KEY`를 사용하며 X 감시는 `X_MONITOR_ENABLED=true`일 때 등록된다. OCI에서는 Xvfb의 창 모드를 사용한다. 인증 파일은 `.local/x-auth-state.json`에 둔다.
 
+X 감시 브라우저는 크로미움 자체 샌드박스로 실행한다. Ubuntu 24.04는 AppArmor 프로필이 없으면 샌드박스에 필요한 기능을 막으므로, 프로필이 없는 동안에는 로그에 `[XMonitor] 샌드박스를 쓸 수 없어`를 남기고 샌드박스 없이 실행한다. 브라우저에는 토큰이 든 환경변수를 넘기지 않는다. 프로필은 [OCI 준비 스크립트](../scripts/prepare-oci-system.sh)가 설치하며, 이미 운영 중인 서버에는 **관리자 계정**으로 저장소에서 다음 명령을 한 번 실행한다. 재배포나 재시작 없이 다음 X 확인부터 적용된다.
+
+```bash
+ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01 \
+  'sudo tee /etc/apparmor.d/discord-bot-chromium >/dev/null && sudo apparmor_parser -r /etc/apparmor.d/discord-bot-chromium' \
+  < scripts/discord-bot-chromium.apparmor
+```
+
 날씨는 `WEATHER_ADMIN_REGION`, `WEATHER_SHORT_END_POINT`, `WEATHER_SHORT_API_KRY`를 사용한다. 디스크 조회 대상은 `ADMIN_DISK_PATHS`로 지정한다.
 
 VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다. 끄려면 `GITHUB_ACTIONS_MONITOR_ENABLED=false`를 두고, 대상은 `GITHUB_ACTIONS_MONITOR_REPO`·`GITHUB_ACTIONS_MONITOR_WORKFLOWS`로 바꾼다. 공개 저장소라 토큰은 필요 없으며 `GITHUB_TOKEN`은 한도를 높일 때만 선택으로 둔다. 배포 후 `/관리자 스케줄상태`의 `GitHub Actions 감시` 항목이 10분 안에 성공(첫 실행은 `기준선 생성`)으로 바뀌는지 확인하고, VSCoke의 Production Chat Smoke를 `force_failure=true`로 실행해 실패 DM을 확인한다. 자세한 동작은 [README](../README.md#github-actions-실패-감시)에 있다.
@@ -87,7 +95,7 @@ VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다.
 ## 운영 전환
 
 - OCI 앱 번들·의존성·ARM64 Chromium을 준비하고 운영 `.env` 권한을 600으로 설정한다. Discord REST 인증, Claude 응답, 단기 날씨, 네이버 API는 준비 단계에서 확인했다.
-- 두나무 채용 목록은 같은 요청에서 Mac은 HTTP 200, OCI는 CloudFront의 HTTP 403 `Request blocked`를 반환했다. 차단 규칙은 확인되지 않았다. 중기 날씨 API의 403은 기존 Mac 운영 환경에서도 재현된다.
+- 두나무 채용 목록은 같은 요청에서 Mac은 HTTP 200, OCI는 CloudFront의 HTTP 403 `Request blocked`를 반환했다. 2026-12-24에 다시 확인했을 때도 `www.dunamu.com`과 `careers.dunamu.com` 모두 서버에서만 403이었다. 차단을 우회하지 않으므로 운영에서는 두나무 공고를 받지 못하고, 스케줄 상태에 `두나무(HTTP 403 …)`로 남는다. 차단 규칙은 확인되지 않았다. 중기 날씨 API의 403은 기존 Mac 운영 환경에서도 재현된다.
 - 관리자 설치 후 `.local/system-prepared`를 확인한다. 앱 경로에서 다음 명령으로 DOM과 실제 X 수집을 검사한다. 검사 결과에는 건수와 성공 여부만 남기고 미리보기·인증 파일은 배포 대상에서 제외한다.
 
 ```bash

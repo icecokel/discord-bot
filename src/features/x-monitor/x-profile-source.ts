@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Page } from "playwright";
+import type { Browser, BrowserType, LaunchOptions, Page } from "playwright";
 import { isXPost, X_ACCOUNT, xPostUrl } from "../../utils/x-monitor-store";
 import type { XPost } from "../../utils/x-monitor-store";
 
@@ -61,15 +61,42 @@ const readPage = async (page: Page) => {
   }
 };
 
+// The bot's environment holds every token; the browser only gets what it needs to run.
+const BROWSER_ENV_NAMES = [
+  "PATH", "HOME", "USER", "LANG", "TZ", "TMPDIR", "DISPLAY", "XAUTHORITY",
+  "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "PLAYWRIGHT_BROWSERS_PATH",
+];
+
+const getBrowserEnv = (): Record<string, string> =>
+  Object.fromEntries(BROWSER_ENV_NAMES.flatMap((name) => {
+    const value = process.env[name];
+    return value === undefined ? [] : [[name, value]];
+  }));
+
+/**
+ * Runs Chromium inside its own sandbox. A server without scripts/discord-bot-chromium.apparmor
+ * cannot, so there it falls back to running without one and says so in the log.
+ */
+const launchBrowser = async (chromium: BrowserType, options: LaunchOptions): Promise<Browser> => {
+  try {
+    return await chromium.launch({ ...options, chromiumSandbox: true });
+  } catch (error) {
+    if (!(error instanceof Error) || !/sandbox/i.test(error.message)) throw error;
+    console.warn("[XMonitor] 샌드박스를 쓸 수 없어 샌드박스 없이 브라우저를 실행합니다.");
+    return chromium.launch({ ...options, chromiumSandbox: false });
+  }
+};
+
 export const fetchXProfile = async (checkpoint?: string): Promise<XProfileResult> => {
   const startedAt = Date.now();
   // Resolve before loading Playwright; its browser registry reads this at import time.
   process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.resolve(".local/ms-playwright");
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({
+  const browser = await launchBrowser(chromium, {
     // Headed Chromium works with this profile; headless is opt-in after local verification.
     headless: process.env.X_MONITOR_HEADLESS === "true",
     timeout: 30_000,
+    env: getBrowserEnv(),
   });
   let timedOut = false;
   const timeout = setTimeout(() => {

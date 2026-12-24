@@ -23,6 +23,7 @@ fi
 node_bin="$app_dir/.local/node/bin/node"
 test -x "$node_bin"
 test -f "$app_dir/scripts/discord-bot-oci.service"
+test -f "$app_dir/scripts/discord-bot-chromium.apparmor"
 if [[ "$runner_option" == --with-oci-runner ]]; then
   test -s "$runner_dir/.runner"
   test -x "$app_dir/scripts/oci-runner-job-started.sh"
@@ -39,6 +40,8 @@ for ((attempt=0; attempt<900; attempt++)); do
 done
 test -f "$app_dir/node_modules/playwright/cli.js"
 "$node_bin" "$app_dir/node_modules/playwright/cli.js" install-deps chromium
+install -m 644 "$app_dir/scripts/discord-bot-chromium.apparmor" /etc/apparmor.d/discord-bot-chromium
+apparmor_parser -r /etc/apparmor.d/discord-bot-chromium
 install -m 644 "$app_dir/scripts/discord-bot-oci.service" /etc/systemd/system/discord-bot.service
 systemd-analyze verify /etc/systemd/system/discord-bot.service
 systemctl daemon-reload

@@ -79,12 +79,40 @@ test("headed is the default and headless must be explicitly selected", async () 
   try {
     delete process.env.X_MONITOR_HEADLESS;
     await fetchXProfile();
-    expect(mockLaunch).toHaveBeenLastCalledWith({ headless: false, timeout: 30000 });
+    expect(mockLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ headless: false, timeout: 30000 }));
     process.env.X_MONITOR_HEADLESS = "true";
     await fetchXProfile();
-    expect(mockLaunch).toHaveBeenLastCalledWith({ headless: true, timeout: 30000 });
+    expect(mockLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ headless: true, timeout: 30000 }));
   } finally {
     if (previous === undefined) delete process.env.X_MONITOR_HEADLESS;
     else process.env.X_MONITOR_HEADLESS = previous;
   }
+});
+test("runs Chromium in its sandbox and never hands it the bot's tokens", async () => {
+  const previous = process.env.DISCORD_BOT_TOKEN;
+  process.env.DISCORD_BOT_TOKEN = "secret-token";
+  try {
+    await fetchXProfile();
+  } finally {
+    if (previous === undefined) delete process.env.DISCORD_BOT_TOKEN;
+    else process.env.DISCORD_BOT_TOKEN = previous;
+  }
+  expect(mockLaunch).toHaveBeenCalledTimes(1);
+  const [{ chromiumSandbox, env }] = mockLaunch.mock.calls[0];
+  expect(chromiumSandbox).toBe(true);
+  expect(env.PATH).toBe(process.env.PATH);
+  expect(JSON.stringify(env)).not.toContain("secret-token");
+});
+test("falls back with a warning only when the server cannot sandbox", async () => {
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  mockLaunch.mockRejectedValueOnce(new Error("browserType.launch: Chromium sandboxing failed!"));
+  expect((await fetchXProfile()).complete).toBe(true);
+  expect(mockLaunch.mock.calls.map(([options]) => options.chromiumSandbox)).toEqual([true, false]);
+  expect(warn).toHaveBeenCalledTimes(1);
+
+  mockLaunch.mockClear();
+  mockLaunch.mockRejectedValueOnce(new Error("Executable doesn't exist"));
+  await expect(fetchXProfile()).rejects.toThrow("Executable");
+  expect(mockLaunch).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
 });
