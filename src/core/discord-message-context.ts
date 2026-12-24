@@ -4,7 +4,6 @@ const MAX_IMAGE_ATTACHMENTS = 4;
 const MAX_CLAUDE_IMAGE_BYTES = 7_000_000;
 
 type AttachmentLike = {
-  id?: string;
   name?: string | null;
   contentType?: string | null;
   size?: number;

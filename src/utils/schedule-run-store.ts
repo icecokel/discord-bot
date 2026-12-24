@@ -24,7 +24,6 @@ export interface ScheduleRunRecord {
   label: string;
   status: ScheduleRunStatus;
   lastAttemptAt?: string;
-  lastCompletedAt?: string;
   lastSuccessAt?: string;
   lastFailureAt?: string;
   nextRunAt: string;
@@ -137,7 +136,6 @@ export const registerScheduleDefinitions = (
       data.jobs[definition.id] = {
         ...record,
         status: "failure",
-        lastCompletedAt: interruptedAt,
         lastFailureAt: interruptedAt,
         detail: "프로세스 재시작으로 이전 실행이 중단된 것으로 추정됩니다.",
       };
@@ -173,7 +171,6 @@ export const recordScheduleRunCompletion = (
   data.jobs[definition.id] = {
     ...record,
     status,
-    lastCompletedAt: completedAt,
     lastSuccessAt: completedAt,
     detail,
   };
@@ -191,7 +188,6 @@ export const recordScheduleRunFailure = (
   data.jobs[definition.id] = {
     ...record,
     status: "failure",
-    lastCompletedAt: completedAt,
     lastFailureAt: completedAt,
     detail,
   };

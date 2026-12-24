@@ -15,8 +15,6 @@ const BACKGROUND_NOTICE_MESSAGE =
   "요청 확인했습니다. 작업이 길어지고 있어 완료되면 따로 보고드리겠습니다.";
 const BACKGROUND_NOTICE_MS = 60_000;
 
-type ProgressMessage = Pick<Message, "delete" | "edit">;
-
 const isAdminDmMessage = (message: Message): boolean => {
   return Boolean(
     process.env.ADMIN_ID &&
@@ -26,11 +24,9 @@ const isAdminDmMessage = (message: Message): boolean => {
 };
 
 const editProgressMessage = async (
-  progressMessage: Pick<Message, "edit"> | undefined,
+  progressMessage: Pick<Message, "edit">,
   text: string,
 ): Promise<void> => {
-  if (!progressMessage) return;
-
   try {
     await progressMessage.edit(text);
   } catch {
@@ -75,13 +71,8 @@ export const buildClaudeAdminOptions = (): { systemInstruction: string; tools?: 
   };
 };
 
-const answerWithAdminAi = async (
-  message: Message,
-  progressMessage?: ProgressMessage,
-): Promise<boolean> => {
-  const waitMessage =
-    progressMessage || await message.reply(FINDING_INFO_MESSAGE);
-  await editProgressMessage(waitMessage, FINDING_INFO_MESSAGE);
+const answerWithAdminAi = async (message: Message): Promise<boolean> => {
+  const waitMessage = await message.reply(FINDING_INFO_MESSAGE);
 
   const userMessage = message.content.trim() || "첨부 이미지를 확인해줘";
   const basePrompt = buildAdminConversationPrompt(

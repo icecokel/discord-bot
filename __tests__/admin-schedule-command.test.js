@@ -83,7 +83,7 @@ test("summarizes the notification queue: holds, retries, last delivery and drops
   const previous = process.env.NOTIFICATION_QUIET_HOURS;
   delete process.env.NOTIFICATION_QUIET_HOURS;
   try {
-    const entry = (extra = {}) => ({ id: "1", ownerId: "o", content: "a", embeds: [], enqueuedAt: "2026-11-15T16:00:00Z", attempts: 0, ...extra });
+    const entry = (extra = {}) => ({ id: "1", ownerId: "o", content: "a", enqueuedAt: "2026-11-15T16:00:00Z", attempts: 0, ...extra });
     const text = formatNotificationQueueStatus({
       version: 1,
       entries: [entry(), entry(), entry({ attempts: 2 })],

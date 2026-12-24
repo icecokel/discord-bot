@@ -10,13 +10,7 @@ describe("Weather notification message builder", () => {
     expect(
       buildTodayWeatherNotification("서울", {
         date: "20260708",
-        current: {
-          temp: 12,
-          sky: "흐림 ☁️",
-          pty: "비 🌧️",
-          pop: 60,
-          desc: "흐림 ☁️/비 🌧️",
-        },
+        current: { desc: "흐림 ☁️/비 🌧️" },
         min: 8,
         max: 17,
         popMax: 30,

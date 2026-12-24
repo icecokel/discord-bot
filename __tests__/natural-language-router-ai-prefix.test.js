@@ -121,8 +121,7 @@ describe("natural language router admin answer", () => {
     expect(handled).toBe(true);
     const waitMessage = await message.reply.mock.results[0].value;
     expect(message.reply).toHaveBeenCalledWith("필요한 정보를 찾고 있습니다...");
-    expect(waitMessage.edit).toHaveBeenNthCalledWith(1, "필요한 정보를 찾고 있습니다...");
-    expect(waitMessage.edit).toHaveBeenCalledWith("답변을 정리하고 있습니다...");
+    expect(waitMessage.edit).toHaveBeenNthCalledWith(1, "답변을 정리하고 있습니다...");
     expect(waitMessage.edit).toHaveBeenCalledWith("[Claude] 답변입니다.");
   });
 

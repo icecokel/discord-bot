@@ -23,16 +23,6 @@ describe("server health briefing", () => {
     });
   };
 
-  test("formats a healthy resource snapshot", () => {
-    expect(
-      buildServerHealthBriefingLine({
-        diskUsagePercent: 42,
-        memoryAvailablePercent: 75,
-        warnings: [],
-      }),
-    ).toBe("🖥️ 서버 | 정상 · 디스크 42% · 메모리 여유 75%");
-  });
-
   test("formats warning details", () => {
     expect(
       buildServerHealthBriefingLine({

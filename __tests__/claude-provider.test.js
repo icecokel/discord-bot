@@ -66,12 +66,6 @@ describe("ClaudeProvider", () => {
     expect(mockCreate.mock.calls[0][0]).not.toHaveProperty("tools");
   });
 
-  test("uses a request model override", async () => {
-    process.env.CLAUDE_MODEL = "configured-model";
-    await new ClaudeProvider().generateText("질문", { model: "request-model" });
-    expect(mockCreate.mock.calls[0][0].model).toBe("request-model");
-  });
-
   test("rejects missing credentials without sending a request", async () => {
     process.env.ANTHROPIC_API_KEY = "  ";
     await expect(new ClaudeProvider().generateText("질문")).rejects.toThrow("ANTHROPIC_API_KEY");

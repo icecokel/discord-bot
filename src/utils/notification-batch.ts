@@ -1,4 +1,4 @@
-import type { APIEmbed, Client, Message, MessageCreateOptions } from "discord.js";
+import type { Client, Message } from "discord.js";
 import { enqueueNotifications } from "./notification-queue-store";
 import { dispatchNotifications } from "./notification-dispatcher";
 import type { DirectNotification } from "./notification-dispatcher";
@@ -8,8 +8,7 @@ import type { DirectNotification } from "./notification-dispatcher";
  * — not each source — is held during quiet hours (23:00~06:00 KST) and retried after failures.
  */
 export interface Notification {
-  content?: string;
-  embeds?: MessageCreateOptions["embeds"];
+  content: string;
   /** Only for direct delivery: re-checked right before the DM is sent. */
   shouldSend?: () => boolean;
   /**
@@ -33,14 +32,6 @@ export interface DeliveryOptions {
   immediate?: boolean;
 }
 
-const embedChars = (embeds: APIEmbed[]): number =>
-  embeds.reduce((total, embed) => total + (embed.title?.length || 0) + (embed.description?.length || 0) +
-    (embed.author?.name.length || 0) + (embed.footer?.text.length || 0) +
-    (embed.fields || []).reduce((sum, field) => sum + field.name.length + field.value.length, 0), 0);
-
-const toEmbedJson = (embeds: Notification["embeds"] = []): APIEmbed[] =>
-  embeds.map((embed) => ("toJSON" in embed ? embed.toJSON() : embed) as APIEmbed);
-
 interface Submission {
   direct: DirectNotification[];
   /** Settles when every direct notification is delivered (or skipped); queued ones are done already. */
@@ -57,28 +48,25 @@ const submit = (
   options: DeliveryOptions,
   order?: number,
 ): Submission => {
-  const prepared = messages
-    .filter((message) => message.content || message.embeds?.length)
-    .map((message) => ({ message, content: message.content || "", embeds: toEmbedJson(message.embeds) }));
-  if (prepared.some(({ content, embeds }) => content.length > 2_000 || embeds.length > 10 || embedChars(embeds) > 6_000)) {
+  const prepared = messages.filter((message) => message.content);
+  if (prepared.some(({ content }) => content.length > 2_000)) {
     throw new Error("알림이 Discord 메시지 길이 제한을 초과했습니다.");
   }
 
-  const queued = prepared.filter(({ message }) => message.delivery !== "direct");
+  const queued = prepared.filter((message) => message.delivery !== "direct");
   enqueueNotifications(
-    queued.map(({ content, embeds }) => ({
+    queued.map(({ content }) => ({
       ownerId,
       content,
-      embeds,
       ...(order !== undefined ? { order } : {}),
       ...(options.immediate ? { immediate: true as const } : {}),
     })),
     (options.now || (() => new Date()))(),
   );
   let acknowledgementError: unknown;
-  for (const { message, content } of queued) {
+  for (const message of queued) {
     try {
-      message.onSent?.(undefined, content);
+      message.onSent?.(undefined, message.content);
     } catch (error) {
       acknowledgementError ??= error;
     }
@@ -87,12 +75,11 @@ const submit = (
 
   const direct: DirectNotification[] = [];
   const pending: Promise<void>[] = [];
-  for (const { message, content, embeds } of prepared.filter(({ message }) => message.delivery === "direct")) {
+  for (const message of prepared.filter(({ delivery }) => delivery === "direct")) {
     pending.push(new Promise<void>((resolve, reject) => {
       direct.push({
         ownerId,
-        content,
-        embeds,
+        content: message.content,
         shouldSend: () => {
           const send = message.shouldSend?.() !== false;
           if (!send) resolve();

@@ -11,7 +11,6 @@ interface JobMonitorHistory {
   companies?: Record<
     string,
     {
-      seenIds?: string[];
       lastCheckedAt?: string;
       lastPostingCount?: number;
     }

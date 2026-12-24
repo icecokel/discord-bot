@@ -32,15 +32,15 @@ const page = (rows) => `<html><body><div>${rows.join("\n")}</div></body></html>`
 const jsonResponse = (body, status = 200) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) });
 
 describe("trending page parsing", () => {
-  test("reads rank, repo, decoded description, language and stars today", () => {
+  test("reads rank, repo, decoded description and language", () => {
     const repos = parseTrendingPage(page([
       row({ owner: "backnotprop", name: "plannotator", description: "Plan &amp; review with <g-emoji>🚀</g-emoji> agents" }),
       row({ owner: "foo", name: "no-desc.js", description: undefined, stars: "87" }),
     ]));
     expect(repos).toEqual([
       { rank: 1, fullName: "backnotprop/plannotator", url: "https://github.com/backnotprop/plannotator",
-        description: "Plan & review with 🚀 agents", language: "TypeScript", starsToday: 1234 },
-      { rank: 2, fullName: "foo/no-desc.js", url: "https://github.com/foo/no-desc.js", language: "TypeScript", starsToday: 87 },
+        description: "Plan & review with 🚀 agents", language: "TypeScript" },
+      { rank: 2, fullName: "foo/no-desc.js", url: "https://github.com/foo/no-desc.js", language: "TypeScript" },
     ]);
   });
 

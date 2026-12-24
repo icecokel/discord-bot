@@ -79,6 +79,7 @@ export const collectServerHealth = (
   };
 };
 
+/** 주의할 점이 있을 때만 아침 브리핑에 붙는 한 줄. */
 export const buildServerHealthBriefingLine = (
   snapshot: ServerHealthSnapshot,
 ): string => {
@@ -90,11 +91,6 @@ export const buildServerHealthBriefingLine = (
     snapshot.memoryAvailablePercent === null
       ? "메모리 확인 불가"
       : `메모리 여유 ${snapshot.memoryAvailablePercent}%`;
-  const resources = `${disk} · ${memory}`;
 
-  if (snapshot.warnings.length === 0) {
-    return `🖥️ 서버 | 정상 · ${resources}`;
-  }
-
-  return `🖥️ 서버 | 주의 · ${resources}`;
+  return `🖥️ 서버 | 주의 · ${disk} · ${memory}`;
 };

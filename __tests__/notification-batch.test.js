@@ -1,4 +1,4 @@
-const { MessageFlags, EmbedBuilder } = require("discord.js");
+const { MessageFlags } = require("discord.js");
 const { runNotificationBatch, sendNotifications } = require("../src/utils/notification-batch");
 const { loadNotificationQueue } = require("../src/utils/notification-queue-store");
 
@@ -63,23 +63,6 @@ test("keeps recipients separate and does not silence the first message for a dif
   ]);
   expect(client.users.fetch.mock.calls).toEqual([["first"], ["second"]]);
   expect(send.mock.calls.every(([message]) => message.flags === undefined)).toBe(true);
-});
-
-test("merges embeds with text while respecting Discord embed count and text limits", async () => {
-  const embeds = Array.from({ length: 10 }, () => new EmbedBuilder().setTitle("뉴스"));
-  await runNotificationBatch(client, [
-    deliver => deliver("admin", [{ content: "날씨" }]),
-    deliver => deliver("admin", [{ embeds }]),
-    deliver => deliver("admin", [{ embeds: [new EmbedBuilder().setTitle("추가")] }]),
-  ]);
-  expect(send).toHaveBeenCalledTimes(2);
-  expect(send.mock.calls[0][0]).toMatchObject({ content: "날씨", embeds: embeds.map((embed) => embed.toJSON()) });
-  send.mockClear();
-  await runNotificationBatch(client, [
-    deliver => deliver("admin", [{ embeds: [{ description: "a".repeat(4000) }] }]),
-    deliver => deliver("admin", [{ embeds: [{ description: "b".repeat(3000) }] }]),
-  ]);
-  expect(send).toHaveBeenCalledTimes(2);
 });
 
 test("a failed DM keeps every undelivered entry queued with backoff, in order", async () => {
@@ -175,10 +158,10 @@ describe("conversation memory of delivered notifications", () => {
     const memoryClient = { users: { fetch: jest.fn().mockResolvedValue({ send: userSend }) } };
     await sendNotifications(memoryClient, "owner", [
       { content: "🌤️ 서울 맑음" },
-      { embeds: [{ title: "긱뉴스", description: "요약", fields: [{ name: "원문", value: "링크" }] }] },
+      { content: "💼 새 채용공고 1건" },
     ]);
     const entries = store.getAdminConversationEntries("owner", "dm-1");
-    expect(entries.map((entry) => entry.content)).toEqual(["🌤️ 서울 맑음\n\n긱뉴스\n요약\n원문: 링크"]);
+    expect(entries.map((entry) => entry.content)).toEqual(["🌤️ 서울 맑음\n\n💼 새 채용공고 1건"]);
   });
 
   test("records nothing until the DM is actually delivered", async () => {

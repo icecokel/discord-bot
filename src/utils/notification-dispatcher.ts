@@ -1,5 +1,5 @@
 import { MessageFlags } from "discord.js";
-import type { APIEmbed, Client, Message } from "discord.js";
+import type { Client, Message } from "discord.js";
 import { appendAdminNotification } from "../core/admin-conversation-context-store";
 import {
   loadNotificationQueue,
@@ -10,8 +10,6 @@ import type { QueuedNotification } from "./notification-queue-store";
 import { formatQuietHours, isQuietHours } from "./quiet-hours";
 
 const MAX_CONTENT = 2_000;
-const MAX_EMBEDS = 10;
-const MAX_EMBED_CHARS = 6_000;
 // Entries that waited longer than this (overnight hold, retries) show when they were produced.
 const LABEL_DELAY_MS = 5 * 60 * 1000;
 
@@ -22,7 +20,6 @@ const LABEL_DELAY_MS = 5 * 60 * 1000;
 export interface DirectNotification {
   ownerId: string;
   content: string;
-  embeds: APIEmbed[];
   shouldSend?: () => boolean;
   onDelivered: (message: Message, content: string) => void;
   onFailed: (error: unknown) => void;
@@ -31,14 +28,12 @@ export interface DirectNotification {
 interface Item {
   ownerId: string;
   text: string;
-  embeds: APIEmbed[];
   queued?: QueuedNotification;
   direct?: DirectNotification;
 }
 
 interface Pack {
   content: string;
-  embeds: APIEmbed[];
   items: Item[];
 }
 
@@ -49,11 +44,6 @@ export interface DispatchResult {
   waiting: number;
 }
 
-const embedChars = (embeds: APIEmbed[]): number =>
-  embeds.reduce((total, embed) => total + (embed.title?.length || 0) + (embed.description?.length || 0) +
-    (embed.author?.name.length || 0) + (embed.footer?.text.length || 0) +
-    (embed.fields || []).reduce((sum, field) => sum + field.name.length + field.value.length, 0), 0);
-
 const formatKstTime = (iso: string): string =>
   new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -62,38 +52,26 @@ const formatKstTime = (iso: string): string =>
     hour12: false,
   }).format(new Date(iso));
 
-/** Plain-text view of a delivered DM, as the admin Claude will see it in later turns. */
-export const notificationToText = (content: string, embeds: APIEmbed[] = []): string =>
-  [
-    content,
-    ...embeds.map((embed) =>
-      [embed.title, embed.description, ...(embed.fields || []).map((field) => `${field.name}: ${field.value}`), embed.url]
-        .filter(Boolean).join("\n")),
-  ].filter(Boolean).join("\n\n");
-
 const queuedItem = (entry: QueuedNotification, now: Date): Item => {
   const labelled = now.getTime() - Date.parse(entry.enqueuedAt) >= LABEL_DELAY_MS
-    ? `🕐 ${formatKstTime(entry.enqueuedAt)}\n${entry.content}`.trim()
+    ? `🕐 ${formatKstTime(entry.enqueuedAt)}\n${entry.content}`
     : entry.content;
   // A label must never push an entry that was valid when queued over the Discord limit.
-  return { ownerId: entry.ownerId, text: labelled.length <= MAX_CONTENT ? labelled : entry.content, embeds: entry.embeds, queued: entry };
+  return { ownerId: entry.ownerId, text: labelled.length <= MAX_CONTENT ? labelled : entry.content, queued: entry };
 };
 
 /** Greedily packs items, in order, into as few Discord messages as the limits allow. */
 export const packItems = (items: Item[], header?: string): Pack[] => {
   const packs: Pack[] = [];
-  let current: Pack = { content: header || "", embeds: [], items: [] };
+  let current: Pack = { content: header || "", items: [] };
   for (const item of items) {
     const content = [current.content, item.text].filter(Boolean).join("\n\n");
-    const fits = content.length <= MAX_CONTENT &&
-      current.embeds.length + item.embeds.length <= MAX_EMBEDS &&
-      embedChars(current.embeds) + embedChars(item.embeds) <= MAX_EMBED_CHARS;
-    if (fits) {
-      current = { content, embeds: [...current.embeds, ...item.embeds], items: [...current.items, item] };
+    if (content.length <= MAX_CONTENT) {
+      current = { content, items: [...current.items, item] };
     } else {
       // Start a new message; before the first item this only drops the header line.
       if (current.items.length) packs.push(current);
-      current = { content: item.text, embeds: [...item.embeds], items: [item] };
+      current = { content: item.text, items: [item] };
     }
   }
   if (current.items.length) packs.push(current);
@@ -102,7 +80,7 @@ export const packItems = (items: Item[], header?: string): Pack[] => {
 
 const remember = (ownerId: string, delivered: Message | undefined, pack: Pack): void => {
   try {
-    if (delivered?.channelId) appendAdminNotification(ownerId, delivered.channelId, notificationToText(pack.content, pack.embeds));
+    if (delivered?.channelId) appendAdminNotification(ownerId, delivered.channelId, pack.content);
   } catch {
     // Conversation memory is best-effort and must never fail a delivered notification.
     console.error("[NotificationDispatcher] 대화 기억에 알림 기록 실패");
@@ -151,8 +129,7 @@ const deliverOwner = async (
     let delivered: Message;
     try {
       delivered = await user.send({
-        ...(pack.content ? { content: pack.content } : {}),
-        ...(pack.embeds.length ? { embeds: pack.embeds } : {}),
+        content: pack.content,
         allowedMentions: { parse: [] },
         // Only the first DM of a dispatch makes a sound.
         ...(sent > 0 ? { flags: MessageFlags.SuppressNotifications } : {}),
@@ -221,7 +198,7 @@ const runDispatch = async (
     const header = overnight ? `🌙 야간(${formatQuietHours()})에 쌓인 알림 ${overnight}건` : undefined;
     const items: Item[] = [
       ...queued.map((entry) => queuedItem(entry, now)),
-      ...directItems.map((item): Item => ({ ownerId, text: item.content, embeds: item.embeds, direct: item })),
+      ...directItems.map((item): Item => ({ ownerId, text: item.content, direct: item })),
     ];
     if (!items.length) continue;
     await deliverOwner(client, ownerId, packItems(items, header), now, result);

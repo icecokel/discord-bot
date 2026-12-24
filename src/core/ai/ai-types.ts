@@ -18,7 +18,6 @@ export interface GenerationOptions {
   systemInstruction?: string;
   imageUrls?: string[];
   tools?: AiTool[];
-  model?: string;
   responseMimeType?: "application/json";
   responseJsonSchema?: Record<string, unknown>;
   config?: { maxOutputTokens?: number };

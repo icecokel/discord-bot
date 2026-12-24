@@ -67,7 +67,7 @@ export class ClaudeProvider {
     const tools = options.tools || [];
     const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
     const request = {
-      model: options.model || process.env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL,
+      model: process.env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL,
       max_tokens: Number.isSafeInteger(maxTokens) && maxTokens > 0 ? maxTokens : 4096,
       ...(system ? { system } : {}),
       ...(tools.length ? {

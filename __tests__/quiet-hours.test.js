@@ -40,13 +40,13 @@ describe("the queue is held at night", () => {
   test("notifications are queued and acknowledged, but nothing is sent", async () => {
     const onSent = jest.fn();
     await runNotificationBatch(client, [
-      (deliver) => deliver("owner", [{ content: "📬 새 Gmail 1건", onSent }, { embeds: [{ title: "임베드" }] }]),
+      (deliver) => deliver("owner", [{ content: "📬 새 Gmail 1건", onSent }, { content: "💼 새 채용공고 1건" }]),
     ], { now: () => kst("01:20") });
     expect(userSend).not.toHaveBeenCalled();
     expect(onSent).toHaveBeenCalledWith(undefined, "📬 새 Gmail 1건");
-    expect(queued().map(({ content, embeds, attempts }) => ({ content, embeds, attempts }))).toEqual([
-      { content: "📬 새 Gmail 1건", embeds: [], attempts: 0 },
-      { content: "", embeds: [{ title: "임베드" }], attempts: 0 },
+    expect(queued().map(({ content, attempts }) => ({ content, attempts }))).toEqual([
+      { content: "📬 새 Gmail 1건", attempts: 0 },
+      { content: "💼 새 채용공고 1건", attempts: 0 },
     ]);
   });
 
@@ -71,8 +71,8 @@ describe("the queue is held at night", () => {
 
 describe("06:00 release", () => {
   test("held entries go out oldest first under one header, labelled with their times, with 06:00 schedules", async () => {
-    enqueueNotifications([{ ownerId: "o", content: "두 번째", embeds: [] }], kst("03:10"));
-    enqueueNotifications([{ ownerId: "o", content: "첫 번째", embeds: [] }], kst("23:40", 14));
+    enqueueNotifications([{ ownerId: "o", content: "두 번째" }], kst("03:10"));
+    enqueueNotifications([{ ownerId: "o", content: "첫 번째" }], kst("23:40", 14));
     await runNotificationBatch(client, [], { now: () => kst("05:59") });
     expect(userSend).not.toHaveBeenCalled();
 
@@ -86,7 +86,7 @@ describe("06:00 release", () => {
 
   test("a long night is split under the Discord limit", async () => {
     for (let hour = 0; hour < 5; hour += 1) {
-      enqueueNotifications([{ ownerId: "o", content: "가".repeat(1_800), embeds: [] }], kst(`0${hour}:00`));
+      enqueueNotifications([{ ownerId: "o", content: "가".repeat(1_800) }], kst(`0${hour}:00`));
     }
     await runNotificationBatch(client, [], { now: () => kst("06:00") });
     expect(userSend).toHaveBeenCalledTimes(5);
@@ -94,7 +94,7 @@ describe("06:00 release", () => {
   });
 
   test("a failed morning DM keeps the entries and retries after the backoff", async () => {
-    enqueueNotifications([{ ownerId: "o", content: "보류", embeds: [] }], kst("04:00"));
+    enqueueNotifications([{ ownerId: "o", content: "보류" }], kst("04:00"));
     userSend.mockRejectedValueOnce(new Error("DM closed"));
     await runNotificationBatch(client, [], { now: () => kst("06:00") });
     expect(queued()).toEqual([expect.objectContaining({ attempts: 1, lastError: "DM closed" })]);
@@ -115,8 +115,8 @@ describe("06:00 release", () => {
 describe("queue limits and persistence", () => {
   test("drops the oldest entries beyond the cap or older than 3 days", () => {
     const errors = jest.spyOn(console, "error").mockImplementation(() => undefined);
-    enqueueNotifications([{ ownerId: "o", content: "아주 오래됨", embeds: [] }], new Date("2026-11-01T00:00:00Z"));
-    enqueueNotifications(Array.from({ length: MAX_QUEUE_ENTRIES + 5 }, (_, i) => ({ ownerId: "o", content: `${i}`, embeds: [] })),
+    enqueueNotifications([{ ownerId: "o", content: "아주 오래됨" }], new Date("2026-11-01T00:00:00Z"));
+    enqueueNotifications(Array.from({ length: MAX_QUEUE_ENTRIES + 5 }, (_, i) => ({ ownerId: "o", content: `${i}` })),
       new Date("2026-11-15T00:00:00Z"));
     const state = loadNotificationQueue();
     expect(state.entries).toHaveLength(MAX_QUEUE_ENTRIES);
@@ -135,7 +135,7 @@ describe("queue limits and persistence", () => {
       process.env.NOTIFICATION_QUEUE_PERSIST = "true";
       try {
         const store = require("../src/utils/notification-queue-store");
-        store.enqueueNotifications([{ ownerId: "o", content: "밤 GitHub 실패", embeds: [] }], kst("02:00"));
+        store.enqueueNotifications([{ ownerId: "o", content: "밤 GitHub 실패" }], kst("02:00"));
         jest.resetModules();
         jest.doMock("../src/utils/file-manager", () => ({
           readJson: jest.fn((name, fallback) => (file === undefined ? fallback : structuredClone(file))),

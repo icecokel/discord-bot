@@ -1,8 +1,4 @@
 interface CurrentWeather {
-  temp: number | null;
-  sky: string;
-  pty: string;
-  pop: number | null;
   desc: string;
 }
 
@@ -47,14 +43,10 @@ interface KmaResponse<T> {
 }
 
 interface ShortTermItem {
-  baseDate: string;
-  baseTime: string;
   category: string; // TMP, SKY, PTY, POP, ...
   fcstDate: string;
   fcstTime: string;
   fcstValue: string;
-  nx: number;
-  ny: number;
 }
 
 const MAX_ERROR_BODY_LENGTH = 180;
@@ -272,7 +264,7 @@ export const getShortTermForecast = async (
       }
     });
 
-    // 현재 날씨 찾기 (TMP, SKY, PTY, POP 따로 찾아서 조합)
+    // 현재 날씨 찾기 (SKY, PTY를 따로 찾아서 조합)
     const currentItems = items.filter(
       (i) => i.fcstDate === todayStr && i.fcstTime >= currentHourStr,
     );
@@ -290,15 +282,9 @@ export const getShortTermForecast = async (
 
       const sky = getVal("SKY");
       const pty = getVal("PTY");
-      const tmp = getVal("TMP");
-      const pop = getVal("POP");
 
       if (sky !== null && pty !== null) {
         current = {
-          temp: tmp,
-          sky: getSky(sky),
-          pty: getPty(pty),
-          pop: pop,
           desc: `${getSky(sky)}${getPty(pty) ? "/" + getPty(pty) : ""}`,
         };
       }

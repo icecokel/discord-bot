@@ -83,7 +83,6 @@ describe("schedule run store", () => {
         jobId: "morning-briefing",
         status: "partial",
         lastAttemptAt: start.toISOString(),
-        lastCompletedAt: completed.toISOString(),
         lastSuccessAt: completed.toISOString(),
         nextRunAt: "2026-07-18T21:00:00.000Z",
         detail: "서버 상태 확인 실패",

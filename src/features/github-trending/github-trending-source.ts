@@ -13,7 +13,6 @@ export interface TrendingRepo {
   url: string;
   description?: string;
   language?: string;
-  starsToday?: number;
 }
 
 export type ContributionStatus =
@@ -46,14 +45,12 @@ export const parseTrendingPage = (html: string, limit = 10): TrendingRepo[] => {
     if (!fullName || !REPO_PATTERN.test(fullName) || repos.some((repo) => repo.fullName === fullName)) continue;
     const description = article.match(/<p\b[^>]*class="[^"]*col-9[^"]*"[^>]*>([\s\S]*?)<\/p>/)?.[1];
     const language = article.match(/itemprop="programmingLanguage"[^>]*>([^<]+)</)?.[1];
-    const starsToday = article.match(/([\d,]+)\s+stars?\s+today/i)?.[1];
     repos.push({
       rank: repos.length + 1,
       fullName,
       url: `https://github.com/${fullName}`,
       ...(description && stripTags(description) ? { description: stripTags(description) } : {}),
       ...(language?.trim() ? { language: language.trim() } : {}),
-      ...(starsToday ? { starsToday: Number(starsToday.replace(/,/g, "")) } : {}),
     });
     if (repos.length >= limit) break;
   }

@@ -1,4 +1,3 @@
-import type { APIEmbed } from "discord.js";
 import { readJson, writeJson } from "./file-manager";
 
 const FILE_NAME = "notification-queue.json";
@@ -12,7 +11,6 @@ export interface QueuedNotification {
   id: string;
   ownerId: string;
   content: string;
-  embeds: APIEmbed[];
   enqueuedAt: string;
   /** Tie-breaker for entries queued in the same instant (a minute's tasks, in schedule order). */
   order?: number;
@@ -32,7 +30,7 @@ export interface NotificationQueueState {
   droppedCount?: number;
 }
 
-export type NewQueuedNotification = Pick<QueuedNotification, "ownerId" | "content" | "embeds" | "immediate" | "order">;
+export type NewQueuedNotification = Pick<QueuedNotification, "ownerId" | "content" | "immediate" | "order">;
 
 let sequence = 0;
 // Under Jest the queue lives on the test file's global so a setup hook can reset it without
@@ -50,7 +48,7 @@ const isEntry = (value: unknown): value is QueuedNotification => {
   if (!value || typeof value !== "object") return false;
   const entry = value as QueuedNotification;
   return typeof entry.id === "string" && typeof entry.ownerId === "string" &&
-    typeof entry.content === "string" && Array.isArray(entry.embeds) &&
+    typeof entry.content === "string" &&
     typeof entry.enqueuedAt === "string" && Number.isInteger(entry.attempts);
 };
 
@@ -90,11 +88,10 @@ export const enqueueNotifications = (
 ): QueuedNotification[] => {
   if (!entries.length) return [];
   const state = loadNotificationQueue();
-  const queued = entries.map(({ ownerId, content, embeds, immediate, order }): QueuedNotification => ({
+  const queued = entries.map(({ ownerId, content, immediate, order }): QueuedNotification => ({
     id: `${now.getTime()}-${process.pid}-${(sequence += 1)}`,
     ownerId,
     content,
-    embeds,
     enqueuedAt: now.toISOString(),
     attempts: 0,
     ...(order !== undefined ? { order } : {}),
