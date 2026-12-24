@@ -1,5 +1,8 @@
 require("ts-node/register/transpile-only");
 
+const { SCHEDULE_DEFINITIONS } = require("../src/core/scheduler/schedule-definitions");
+const scheduleById = (id) => SCHEDULE_DEFINITIONS.find((schedule) => schedule.id === id);
+
 describe("schedule run store", () => {
   let stored;
 
@@ -20,7 +23,7 @@ describe("schedule run store", () => {
   });
 
   test("calculates the next daily run in Asia/Seoul", () => {
-    const { MORNING_BRIEFING_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
+    const MORNING_BRIEFING_SCHEDULE = scheduleById("morning-briefing");
     const { getNextScheduleRunAt } = require("../src/utils/schedule-run-store");
 
     expect(
@@ -38,7 +41,7 @@ describe("schedule run store", () => {
   });
 
   test("calculates the next three-times-daily job crawl in Asia/Seoul", () => {
-    const { JOB_POSTINGS_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
+    const JOB_POSTINGS_SCHEDULE = scheduleById("job-postings");
     const { getNextScheduleRunAt } = require("../src/utils/schedule-run-store");
 
     expect(
@@ -56,7 +59,7 @@ describe("schedule run store", () => {
   });
 
   test("persists attempts, partial completion and the previous timestamps", () => {
-    const { MORNING_BRIEFING_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
+    const MORNING_BRIEFING_SCHEDULE = scheduleById("morning-briefing");
     const {
       getScheduleRunRecords,
       recordScheduleRunCompletion,
@@ -89,7 +92,7 @@ describe("schedule run store", () => {
   });
 
   test("keeps the last success when a later run fails", () => {
-    const { TOMORROW_WEATHER_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
+    const TOMORROW_WEATHER_SCHEDULE = scheduleById("tomorrow-weather");
     const {
       getScheduleRunRecords,
       recordScheduleRunCompletion,
@@ -122,7 +125,7 @@ describe("schedule run store", () => {
   });
 
   test("marks an in-progress run as interrupted when the scheduler restarts", () => {
-    const { MORNING_BRIEFING_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
+    const MORNING_BRIEFING_SCHEDULE = scheduleById("morning-briefing");
     const {
       getScheduleRunRecords,
       recordScheduleRunStart,
@@ -159,7 +162,7 @@ describe("20-minute X schedule", () => {
     ["2026-09-14T14:20:00Z", "2026-09-14T14:40:00.000Z"],
     ["2026-09-14T14:59:59Z", "2026-09-14T15:00:00.000Z"],
   ])("next run from %s", (from, expected) => {
-    const { X_PROFILE_SCHEDULE } = require("../src/core/scheduler/schedule-definitions");
+    const X_PROFILE_SCHEDULE = scheduleById("x-profile");
     const { getNextScheduleRunAt } = require("../src/utils/schedule-run-store");
     expect(getNextScheduleRunAt(X_PROFILE_SCHEDULE, new Date(from))).toBe(expected);
   });

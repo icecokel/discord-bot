@@ -158,7 +158,7 @@ describe("daily digest", () => {
     const result = await sendGitHubTrending("admin", send, () => new Date("2026-11-16T01:00:00Z"));
 
     expect(result.status).toBe("partial");
-    expect(result.detail).toContain("트렌딩 2개 DM 전송");
+    expect(result.detail).toContain("트렌딩 2개 알림 등록");
     expect(result.detail).toContain("Claude 요약 실패");
     expect(result.detail).toContain("기여 여부 확인 실패 1건");
     const content = send.mock.calls[0][1][0].content;

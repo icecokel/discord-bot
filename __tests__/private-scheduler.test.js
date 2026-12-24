@@ -51,17 +51,29 @@ jest.mock("../src/features/job-monitor/job-notification-message", () => ({
   buildJobPostingNotificationChunks: mockBuildJobPostingNotificationChunks,
 }));
 
-const {
-  GITHUB_ACTIONS_SCHEDULE,
-  GITHUB_TRENDING_SCHEDULE,
-  JOB_POSTINGS_SCHEDULE,
-  MORNING_BRIEFING_SCHEDULE,
-  SCHEDULE_DEFINITIONS,
-} = require("../src/core/scheduler/schedule-definitions");
+const { SCHEDULE_DEFINITIONS } = require("../src/core/scheduler/schedule-definitions");
+const { PrivateScheduler } = require("../src/core/scheduler/private-scheduler");
+const { sendNotifications } = require("../src/utils/notification-batch");
 const {
   resolveAdminWeatherRegion,
-  PrivateScheduler,
-} = require("../src/core/scheduler/private-scheduler");
+  sendMorningBriefing,
+  sendTomorrowWeather,
+} = require("../src/features/tools/weather-notifier");
+const {
+  sendJobPostingNotifications,
+} = require("../src/features/job-monitor/job-posting-notifier");
+
+const scheduleById = (id) => SCHEDULE_DEFINITIONS.find((schedule) => schedule.id === id);
+const MORNING_BRIEFING_SCHEDULE = scheduleById("morning-briefing");
+const JOB_POSTINGS_SCHEDULE = scheduleById("job-postings");
+const GITHUB_ACTIONS_SCHEDULE = scheduleById("github-actions");
+const GITHUB_TRENDING_SCHEDULE = scheduleById("github-trending");
+const registeredIds = () =>
+  mockRegisterScheduleDefinitions.mock.calls.at(-1)[0].map((schedule) => schedule.id);
+
+// Runs one notifier the way a schedule does: queue the notifications, then dispatch them.
+const runNotifier = (notifier, client) =>
+  notifier("admin-id", (ownerId, messages) => sendNotifications(client, ownerId, messages));
 
 const forecast = {
   today: {
@@ -97,10 +109,11 @@ describe("private scheduler morning briefing", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockRunXMonitor.mockReset();
+    mockRunXMonitor.mockResolvedValue({ status: "success", detail: "전송 0건" });
     mockRunGitHubActionsMonitor.mockReset();
     mockRunGitHubActionsMonitor.mockResolvedValue({ status: "success", detail: "새 실패 없음" });
     mockSendGitHubTrending.mockReset();
-    mockSendGitHubTrending.mockResolvedValue({ status: "success", detail: "트렌딩 10개 DM 전송" });
+    mockSendGitHubTrending.mockResolvedValue({ status: "success", detail: "트렌딩 10개 알림 등록" });
     delete process.env.X_MONITOR_ENABLED;
     delete process.env.GITHUB_TRENDING_ENABLED;
     delete process.env.GITHUB_ACTIONS_MONITOR_ENABLED;
@@ -146,10 +159,8 @@ describe("private scheduler morning briefing", () => {
   test("registers one dispatcher for all scheduled notifications", () => {
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
     scheduler.start();
-    expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([
-      ...SCHEDULE_DEFINITIONS,
-      GITHUB_ACTIONS_SCHEDULE,
-      GITHUB_TRENDING_SCHEDULE,
+    expect(registeredIds()).toEqual([
+      "morning-briefing", "tomorrow-weather", "job-postings", "github-actions", "github-trending",
     ]);
     expect(mockCronSchedule).toHaveBeenCalledTimes(1);
     expect(mockCronSchedule).toHaveBeenCalledWith(
@@ -187,13 +198,13 @@ describe("private scheduler morning briefing", () => {
 
   test("sends weather without healthy server status", async () => {
     const send = jest.fn().mockResolvedValue(undefined);
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: {
         fetch: jest.fn().mockResolvedValue({ tag: "admin#0001", send }),
       },
-    });
+    };
 
-    const result = await scheduler.sendMorningBriefing();
+    const result = await runNotifier(sendMorningBriefing, client);
 
     expect(result.status).toBe("success");
     expect(send).toHaveBeenCalledTimes(1);
@@ -211,11 +222,11 @@ describe("private scheduler morning briefing", () => {
       memoryAvailablePercent: 5,
       warnings: ["메모리 여유 5%"],
     });
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
+    };
 
-    const result = await scheduler.sendMorningBriefing();
+    const result = await runNotifier(sendMorningBriefing, client);
 
     expect(result).toMatchObject({ status: "success" });
     expect(send.mock.calls[0][0].content).toContain("서버 | 주의");
@@ -231,11 +242,11 @@ describe("private scheduler morning briefing", () => {
       memoryAvailablePercent: null,
       warnings: ["메모리 확인 실패"],
     });
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
+    };
 
-    const result = await scheduler.sendMorningBriefing();
+    const result = await runNotifier(sendMorningBriefing, client);
 
     expect(result.status).toBe("partial");
     expect(send.mock.calls[0][0].content).toContain("일부 정보 확인 실패: 서버 메모리");
@@ -307,11 +318,11 @@ describe("private scheduler morning briefing", () => {
 
   test("sends the 22:30 tomorrow forecast separately", async () => {
     const send = jest.fn().mockResolvedValue(undefined);
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
+    };
 
-    const result = await scheduler.sendTomorrowWeatherDM();
+    const result = await runNotifier(sendTomorrowWeather, client);
 
     expect(result.status).toBe("success");
     expect(send).toHaveBeenCalledWith(
@@ -329,9 +340,9 @@ describe("private scheduler morning briefing", () => {
   test("does not use an unrelated substring match for an unknown region", async () => {
     const fetch = jest.fn();
     process.env.WEATHER_ADMIN_REGION = "토당동";
-    const scheduler = new PrivateScheduler({ users: { fetch } });
+    const client = { users: { fetch } };
 
-    const result = await scheduler.sendTomorrowWeatherDM();
+    const result = await runNotifier(sendTomorrowWeather, client);
 
     expect(result).toMatchObject({
       status: "failure",
@@ -350,9 +361,9 @@ describe("private scheduler morning briefing", () => {
       totalPostingCount: 120,
       failures: [],
     });
-    const scheduler = new PrivateScheduler({ users: { fetch } });
+    const client = { users: { fetch } };
 
-    const result = await scheduler.sendJobPostingNotifications();
+    const result = await runNotifier(sendJobPostingNotifications, client);
 
     expect(result).toMatchObject({
       status: "success",
@@ -384,11 +395,11 @@ describe("private scheduler morning briefing", () => {
         postings: [posting],
       },
     ]);
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
+    };
 
-    const result = await scheduler.sendJobPostingNotifications();
+    const result = await runNotifier(sendJobPostingNotifications, client);
 
     expect(result).toMatchObject({ status: "success" });
     expect(send).toHaveBeenCalledWith({
@@ -416,15 +427,15 @@ describe("private scheduler morning briefing", () => {
     mockBuildJobPostingNotificationChunks.mockReturnValue([
       { content: `공고 (<${posting.url}>)`, postings: [posting] },
     ]);
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: {
         fetch: jest.fn().mockResolvedValue({
           send: jest.fn().mockRejectedValue(new Error("DM blocked")),
         }),
       },
-    });
+    };
 
-    const result = await scheduler.sendJobPostingNotifications();
+    const result = await runNotifier(sendJobPostingNotifications, client);
 
     // Queued means durable: the source is done and the queue retries the DM with backoff.
     expect(result).toMatchObject({ status: "success" });
@@ -441,8 +452,8 @@ describe("private scheduler morning briefing", () => {
       newPostings: [posting], initializedCompanies: [], successfulCompanyCount: 5, totalPostingCount: 1, failures: [],
     });
     mockBuildJobPostingNotificationChunks.mockReturnValue([{ content: "x".repeat(2_001), postings: [posting] }]);
-    const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
-    const result = await scheduler.sendJobPostingNotifications();
+    const client = { users: { fetch: jest.fn() } };
+    const result = await runNotifier(sendJobPostingNotifications, client);
     expect(result).toMatchObject({ status: "failure" });
     expect(mockMarkJobPostingsAsNotified).not.toHaveBeenCalled();
   });
@@ -477,11 +488,11 @@ describe("private scheduler morning briefing", () => {
       .fn()
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("DM blocked"));
-    const scheduler = new PrivateScheduler({
+    const client = {
       users: { fetch: jest.fn().mockResolvedValue({ send }) },
-    });
+    };
 
-    const result = await scheduler.sendJobPostingNotifications();
+    const result = await runNotifier(sendJobPostingNotifications, client);
 
     expect(result.status).toBe("success");
     expect(mockMarkJobPostingsAsNotified.mock.calls).toEqual([[[first]], [[second]]]);
@@ -515,6 +526,7 @@ describe("private scheduler morning briefing", () => {
     const deliveredX = jest.fn();
     mockRunXMonitor.mockImplementation(async (_client, _now, deliver) => {
       await deliver("admin-id", [{ content: "🌅 티보 야간 업데이트", onSent: deliveredX }]);
+      return { status: "success", detail: "전송 1건" };
     });
     const send = jest.fn().mockResolvedValue({ id: "456", channelId: "789" });
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
@@ -530,7 +542,10 @@ describe("private scheduler morning briefing", () => {
 
   test("combines job postings and X at 13:00 KST", async () => {
     process.env.X_MONITOR_ENABLED = "true";
-    mockRunXMonitor.mockImplementation((_client, _now, deliver) => deliver("admin-id", [{ content: "티보 새 글" }]));
+    mockRunXMonitor.mockImplementation(async (_client, _now, deliver) => {
+      await deliver("admin-id", [{ content: "티보 새 글" }]);
+      return { status: "success", detail: "전송 1건" };
+    });
     const posting = { id: "P-1" };
     mockCheckForNewJobPostings.mockResolvedValue({ newPostings: [posting], initializedCompanies: [], successfulCompanyCount: 1, totalPostingCount: 1, failures: [] });
     mockBuildJobPostingNotificationChunks.mockReturnValue([{ content: "채용공고", postings: [posting] }]);
@@ -551,6 +566,7 @@ describe("private scheduler morning briefing", () => {
     await scheduler.runDueSchedules(new Date("2026-07-17T21:00:00Z"));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].content).toContain("서울 오늘");
+    expect(mockRecordScheduleRunFailure).toHaveBeenCalledWith(scheduleById("x-profile"), "X unavailable");
   });
 
   test("a busy source is skipped without blocking a different due schedule", async () => {
@@ -565,7 +581,7 @@ describe("private scheduler morning briefing", () => {
     expect(mockRunXMonitor).toHaveBeenCalledTimes(1);
     expect(mockGetShortTermForecast).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
-    release();
+    release({ status: "success", detail: "전송 0건" });
     await first;
   });
 
@@ -590,7 +606,7 @@ describe("private scheduler morning briefing", () => {
     await scheduler.runDueSchedules(new Date("2026-07-18T03:10:00Z"));
     await scheduler.runDueSchedules(new Date("2026-07-18T03:15:00Z"));
     expect(mockRunGitHubActionsMonitor).toHaveBeenCalledTimes(1);
-    expect(mockRunGitHubActionsMonitor).toHaveBeenCalledWith(expect.any(Function));
+    expect(mockRunGitHubActionsMonitor).toHaveBeenCalledWith(expect.any(Function), "admin-id");
     expect(mockRecordScheduleRunStart).toHaveBeenCalledWith(GITHUB_ACTIONS_SCHEDULE);
     expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(
       GITHUB_ACTIONS_SCHEDULE, "success", "새 실패 없음",
@@ -625,7 +641,7 @@ describe("private scheduler morning briefing", () => {
     process.env.GITHUB_ACTIONS_MONITOR_ENABLED = " FALSE ";
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
     scheduler.start();
-    expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([...SCHEDULE_DEFINITIONS, GITHUB_TRENDING_SCHEDULE]);
+    expect(registeredIds()).not.toContain("github-actions");
     await scheduler.runDueSchedules(new Date("2026-07-18T03:10:00Z"));
     expect(mockRunGitHubActionsMonitor).not.toHaveBeenCalled();
   });
@@ -675,7 +691,7 @@ describe("private scheduler morning briefing", () => {
   test("sends the GitHub trending digest at 10:00 KST and records it", async () => {
     mockSendGitHubTrending.mockImplementation(async (ownerId, deliver) => {
       await deliver(ownerId, [{ content: "🔥 GitHub 트렌딩 Top 10" }]);
-      return { status: "partial", detail: "트렌딩 10개 DM 전송 · 기여 여부 확인 실패 1건" };
+      return { status: "partial", detail: "트렌딩 10개 알림 등록 · 기여 여부 확인 실패 1건" };
     });
     const send = jest.fn().mockResolvedValue({ id: "1", channelId: "dm" });
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
@@ -683,7 +699,7 @@ describe("private scheduler morning briefing", () => {
     expect(mockSendGitHubTrending).toHaveBeenCalledWith("admin-id", expect.any(Function));
     expect(send.mock.calls[0][0].content).toBe("🔥 GitHub 트렌딩 Top 10");
     expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(
-      GITHUB_TRENDING_SCHEDULE, "partial", "트렌딩 10개 DM 전송 · 기여 여부 확인 실패 1건",
+      GITHUB_TRENDING_SCHEDULE, "partial", "트렌딩 10개 알림 등록 · 기여 여부 확인 실패 1건",
     );
     await scheduler.runDueSchedules(new Date("2026-07-18T01:10:00Z"));
     expect(mockSendGitHubTrending).toHaveBeenCalledTimes(1);
@@ -692,7 +708,7 @@ describe("private scheduler morning briefing", () => {
   test("GITHUB_TRENDING_ENABLED를 끄면 깃 트렌드를 등록하지 않는다", () => {
     process.env.GITHUB_TRENDING_ENABLED = "off";
     new PrivateScheduler({ users: { fetch: jest.fn() } }).start();
-    expect(mockRegisterScheduleDefinitions).toHaveBeenCalledWith([...SCHEDULE_DEFINITIONS, GITHUB_ACTIONS_SCHEDULE]);
+    expect(registeredIds()).not.toContain("github-trending");
   });
 });
 

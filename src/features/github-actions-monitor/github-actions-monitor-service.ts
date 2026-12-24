@@ -146,7 +146,7 @@ export const checkGitHubActionsRuns = async (
       }
     }
 
-    // 알림 대상 실행은 실제 DM 전송 뒤에 기록하고, 나머지는 바로 확인 완료로 저장한다.
+    // 알림 대상 실행은 알림 큐에 저장된 뒤에 기록하고, 나머지는 바로 확인 완료로 저장한다.
     state.workflows[workflowKey] = {
       ...workflowState,
       seenRunKeys: mergeSeenRunKeys(workflowState.seenRunKeys, silentKeys),
@@ -236,7 +236,7 @@ export const runGitHubActionsMonitor = async (
     } catch (error) {
       return {
         status: "failure",
-        detail: `GitHub Actions DM 전송 또는 이력 저장 실패: ${getErrorMessage(error)} · ${details.join(" · ")}`,
+        detail: `GitHub Actions 알림 등록 또는 이력 저장 실패: ${getErrorMessage(error)} · ${details.join(" · ")}`,
       };
     }
   }

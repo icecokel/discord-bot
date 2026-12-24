@@ -41,7 +41,11 @@ export const isQuietHours = (
     : hour >= window.start || hour < window.end;
 };
 
+const formatHour = (hour: number): string => `${String(hour).padStart(2, "0")}:00`;
+
 export const formatQuietHours = (window: QuietHoursWindow | null = getQuietHoursWindow()): string =>
-  window
-    ? `${String(window.start).padStart(2, "0")}:00~${String(window.end).padStart(2, "0")}:00`
-    : "꺼짐";
+  window ? `${formatHour(window.start)}~${formatHour(window.end)}` : "꺼짐";
+
+/** When held notifications go out, e.g. "06:00". */
+export const formatQuietHoursEnd = (window: QuietHoursWindow | null = getQuietHoursWindow()): string =>
+  window ? formatHour(window.end) : "꺼짐";

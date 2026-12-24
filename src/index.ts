@@ -48,7 +48,6 @@ client.on("error", (error) => {
 client.once("clientReady", async () => {
   console.log(`Logged in as ${client.user?.tag}!`);
 
-  // 스케줄러 초기화 (아침 브리핑, 내일 날씨, 채용공고, 깃 트렌드, X·GitHub Actions 감시)
   initializeSchedulers(client);
   await notifyServerReady(client);
 });

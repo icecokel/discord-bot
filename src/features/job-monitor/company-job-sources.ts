@@ -1,137 +1,27 @@
+import { getErrorMessage } from "../../utils/error-message";
 import { filterTrackedJobPostings } from "./tracked-job-roles";
 
-export type CompanyId =
-  | "naver"
-  | "kakao"
-  | "toss"
-  | "daangn"
-  | "woowahan"
-  | "line"
-  | "coupang"
-  | "musinsa"
-  | "bucketplace"
-  | "kurly"
-  | "kakaobank"
-  | "dunamu"
-  | "hyperconnect"
-  | "sendbird"
-  | "moloco"
-  | "kakaostyle"
-  | "ably";
-
 export interface CompanyJobSource {
-  id: CompanyId;
+  /** 확인 완료 이력(job-monitor-history.json)의 키다. 바꾸면 기준선부터 다시 만든다. */
+  id: string;
   name: string;
   careersUrl: string;
+  /** 채용 사이트의 전체 공고를 가져온다. 감시 직군은 fetchCompanyJobPostings가 거른다. */
+  fetchPostings: (source: CompanyJobSource) => Promise<JobPosting[]>;
 }
 
 export interface JobPosting {
   id: string;
-  companyId: CompanyId;
+  companyId: string;
   companyName: string;
   title: string;
   url: string;
   publishedAt?: string;
 }
 
-export const COMPANY_JOB_SOURCES: readonly CompanyJobSource[] = [
-  {
-    id: "naver",
-    name: "네이버",
-    careersUrl:
-      "https://recruit.navercorp.com/rcrt/list.do?sysCompanyCdArr=KR&sysCompanyCdData=KR",
-  },
-  {
-    id: "kakao",
-    name: "카카오",
-    careersUrl: "https://careers.kakao.com/jobs",
-  },
-  {
-    id: "toss",
-    name: "토스",
-    careersUrl: "https://toss.im/career/jobs",
-  },
-  {
-    id: "daangn",
-    name: "당근",
-    careersUrl: "https://careers.daangn.com/jobs/",
-  },
-  {
-    id: "woowahan",
-    name: "우아한형제들",
-    careersUrl: "https://career.woowahan.com/recruitment/",
-  },
-  {
-    id: "line",
-    name: "LINE",
-    careersUrl:
-      "https://careers.linecorp.com/ko/jobs?ca=All&ci=Gwacheon%2CBundang&co=East%20Asia",
-  },
-  {
-    id: "coupang",
-    name: "쿠팡",
-    careersUrl: "https://www.coupang.jobs/kr/jobs/",
-  },
-  {
-    id: "musinsa",
-    name: "무신사",
-    careersUrl: "https://www.musinsacareers.com/ko/home",
-  },
-  {
-    id: "bucketplace",
-    name: "오늘의집",
-    careersUrl: "https://www.bucketplace.com/careers/?region=&team=dev",
-  },
-  {
-    id: "kurly",
-    name: "컬리",
-    careersUrl: "https://kurly.career.greetinghr.com/ko/recruiting",
-  },
-  {
-    id: "kakaobank",
-    name: "카카오뱅크",
-    careersUrl: "https://recruit.kakaobank.com/jobs",
-  },
-  {
-    id: "dunamu",
-    name: "두나무",
-    careersUrl: "https://www.dunamu.com/careers/jobs",
-  },
-  {
-    id: "hyperconnect",
-    name: "하이퍼커넥트",
-    careersUrl: "https://career.hyperconnect.com/jobs/",
-  },
-  {
-    id: "sendbird",
-    name: "센드버드",
-    careersUrl: "https://sendbird.com/careers",
-  },
-  {
-    id: "moloco",
-    name: "몰로코",
-    careersUrl: "https://www.moloco.com/ko/open-positions",
-  },
-  {
-    id: "kakaostyle",
-    name: "카카오스타일",
-    careersUrl: "https://career.kakaostyle.com/jobs",
-  },
-  {
-    id: "ably",
-    name: "에이블리",
-    careersUrl: "https://ably.team/recruit",
-  },
-];
-
 const REQUEST_TIMEOUT_MS = 20_000;
 const USER_AGENT =
   "Mozilla/5.0 (compatible; DiscordJobMonitor/1.0; +https://github.com/)";
-
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error && error.message.trim()
-    ? error.message
-    : String(error || "알 수 없는 오류");
 
 const fetchData = async <T>(
   url: string,
@@ -931,61 +821,121 @@ const fetchAblyJobs = async (
 ): Promise<JobPosting[]> =>
   parseAblyJobPostings(await fetchText(source.careersUrl), source);
 
+/** 감시할 회사의 유일한 목록이다. 회사를 추가하려면 수집 함수와 이 항목만 작성한다. */
+export const COMPANY_JOB_SOURCES: readonly CompanyJobSource[] = [
+  {
+    id: "naver",
+    name: "네이버",
+    careersUrl:
+      "https://recruit.navercorp.com/rcrt/list.do?sysCompanyCdArr=KR&sysCompanyCdData=KR",
+    fetchPostings: fetchNaverJobs,
+  },
+  {
+    id: "kakao",
+    name: "카카오",
+    careersUrl: "https://careers.kakao.com/jobs",
+    fetchPostings: fetchKakaoJobs,
+  },
+  {
+    id: "toss",
+    name: "토스",
+    careersUrl: "https://toss.im/career/jobs",
+    fetchPostings: fetchTossJobs,
+  },
+  {
+    id: "daangn",
+    name: "당근",
+    careersUrl: "https://careers.daangn.com/jobs/",
+    fetchPostings: fetchDaangnJobs,
+  },
+  {
+    id: "woowahan",
+    name: "우아한형제들",
+    careersUrl: "https://career.woowahan.com/recruitment/",
+    fetchPostings: fetchWoowahanJobs,
+  },
+  {
+    id: "line",
+    name: "LINE",
+    careersUrl:
+      "https://careers.linecorp.com/ko/jobs?ca=All&ci=Gwacheon%2CBundang&co=East%20Asia",
+    fetchPostings: fetchLineJobs,
+  },
+  {
+    id: "coupang",
+    name: "쿠팡",
+    careersUrl: "https://www.coupang.jobs/kr/jobs/",
+    fetchPostings: fetchCoupangJobs,
+  },
+  {
+    id: "musinsa",
+    name: "무신사",
+    careersUrl: "https://www.musinsacareers.com/ko/home",
+    fetchPostings: fetchGreetingJobs,
+  },
+  {
+    id: "bucketplace",
+    name: "오늘의집",
+    careersUrl: "https://www.bucketplace.com/careers/?region=&team=dev",
+    fetchPostings: fetchGreetingJobs,
+  },
+  {
+    id: "kurly",
+    name: "컬리",
+    careersUrl: "https://kurly.career.greetinghr.com/ko/recruiting",
+    fetchPostings: fetchGreetingJobs,
+  },
+  {
+    id: "kakaobank",
+    name: "카카오뱅크",
+    careersUrl: "https://recruit.kakaobank.com/jobs",
+    fetchPostings: fetchKakaoBankJobs,
+  },
+  {
+    id: "dunamu",
+    name: "두나무",
+    careersUrl: "https://www.dunamu.com/careers/jobs",
+    fetchPostings: fetchDunamuJobs,
+  },
+  {
+    id: "hyperconnect",
+    name: "하이퍼커넥트",
+    careersUrl: "https://career.hyperconnect.com/jobs/",
+    fetchPostings: fetchHyperconnectJobs,
+  },
+  {
+    id: "sendbird",
+    name: "센드버드",
+    careersUrl: "https://sendbird.com/careers",
+    fetchPostings: (source) => fetchGreenhouseJobs(source, "sendbird"),
+  },
+  {
+    id: "moloco",
+    name: "몰로코",
+    careersUrl: "https://www.moloco.com/ko/open-positions",
+    fetchPostings: (source) => fetchGreenhouseJobs(source, "moloco"),
+  },
+  {
+    id: "kakaostyle",
+    name: "카카오스타일",
+    careersUrl: "https://career.kakaostyle.com/jobs",
+    fetchPostings: fetchKakaoStyleJobs,
+  },
+  {
+    id: "ably",
+    name: "에이블리",
+    careersUrl: "https://ably.team/recruit",
+    fetchPostings: fetchAblyJobs,
+  },
+];
+
 export const fetchCompanyJobPostings = async (
   source: CompanyJobSource,
 ): Promise<JobPosting[]> => {
   let postings: JobPosting[];
 
   try {
-    switch (source.id) {
-      case "naver":
-        postings = await fetchNaverJobs(source);
-        break;
-      case "kakao":
-        postings = await fetchKakaoJobs(source);
-        break;
-      case "toss":
-        postings = await fetchTossJobs(source);
-        break;
-      case "daangn":
-        postings = await fetchDaangnJobs(source);
-        break;
-      case "woowahan":
-        postings = await fetchWoowahanJobs(source);
-        break;
-      case "line":
-        postings = await fetchLineJobs(source);
-        break;
-      case "coupang":
-        postings = await fetchCoupangJobs(source);
-        break;
-      case "musinsa":
-      case "bucketplace":
-      case "kurly":
-        postings = await fetchGreetingJobs(source);
-        break;
-      case "kakaobank":
-        postings = await fetchKakaoBankJobs(source);
-        break;
-      case "dunamu":
-        postings = await fetchDunamuJobs(source);
-        break;
-      case "hyperconnect":
-        postings = await fetchHyperconnectJobs(source);
-        break;
-      case "sendbird":
-        postings = await fetchGreenhouseJobs(source, "sendbird");
-        break;
-      case "moloco":
-        postings = await fetchGreenhouseJobs(source, "moloco");
-        break;
-      case "kakaostyle":
-        postings = await fetchKakaoStyleJobs(source);
-        break;
-      case "ably":
-        postings = await fetchAblyJobs(source);
-        break;
-    }
+    postings = await source.fetchPostings(source);
   } catch (error) {
     throw new Error(`${source.name} 조회 실패: ${getErrorMessage(error)}`);
   }

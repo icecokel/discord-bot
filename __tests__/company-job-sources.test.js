@@ -1,6 +1,7 @@
 require("ts-node/register/transpile-only");
 
 const {
+  COMPANY_JOB_SOURCES,
   parseAblyJobPostings,
   parseCoupangJobPostings,
   parseDaangnJobPostings,
@@ -495,11 +496,7 @@ describe("company job source parsers", () => {
   });
 
   test("treats a successful crawl with no tracked roles as an empty result", async () => {
-    const source = {
-      id: "naver",
-      name: "네이버",
-      careersUrl: "https://recruit.navercorp.com/rcrt/list.do",
-    };
+    const source = COMPANY_JOB_SOURCES.find(({ id }) => id === "naver");
     const originalFetch = global.fetch;
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,

@@ -82,8 +82,6 @@ const handleScheduleStatus = async (message: Message): Promise<void> => {
       storedRecords.get(definition.id) || {
         jobId: definition.id,
         label: definition.label,
-        cron: definition.cron,
-        timezone: definition.timezone,
         status: "never",
         nextRunAt: getNextScheduleRunAt(definition, now),
       },

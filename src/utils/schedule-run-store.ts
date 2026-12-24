@@ -1,8 +1,16 @@
-import type { ScheduleDefinition } from "../core/scheduler/schedule-definitions";
 import { readJson, writeJson } from "./file-manager";
 
 const FILE_NAME = "schedule-run-history.json";
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+export interface ScheduleInfo {
+  /** 실행 원장의 키다. 바꾸면 이전 실행 기록과 끊긴다. */
+  id: string;
+  label: string;
+  /** 실행 시각(KST). hours와 minutes를 조합한 모든 시각에 실행한다. */
+  hours: readonly number[];
+  minutes: readonly number[];
+}
 
 export type ScheduleRunStatus =
   | "never"
@@ -12,10 +20,8 @@ export type ScheduleRunStatus =
   | "failure";
 
 export interface ScheduleRunRecord {
-  jobId: ScheduleDefinition["id"];
+  jobId: string;
   label: string;
-  cron: string;
-  timezone: string;
   status: ScheduleRunStatus;
   lastAttemptAt?: string;
   lastCompletedAt?: string;
@@ -26,7 +32,7 @@ export interface ScheduleRunRecord {
 }
 
 interface ScheduleRunData {
-  jobs: Partial<Record<ScheduleDefinition["id"], ScheduleRunRecord>>;
+  jobs: Partial<Record<string, ScheduleRunRecord>>;
 }
 
 const loadData = (): ScheduleRunData => {
@@ -59,15 +65,12 @@ const saveData = (data: ScheduleRunData): boolean => {
 };
 
 export const getNextScheduleRunAt = (
-  definition: Pick<ScheduleDefinition, "hour" | "hours" | "minute" | "minutes">,
+  definition: Pick<ScheduleInfo, "hours" | "minutes">,
   from: Date = new Date(),
 ): string => {
   const kst = new Date(from.getTime() + KST_OFFSET_MS);
-  const hours = [...new Set(definition.hours || [definition.hour])].sort(
-    (a, b) => a - b,
-  );
-
-  const minutes = [...new Set(definition.minutes || [definition.minute])].sort((a, b) => a - b);
+  const hours = [...definition.hours].sort((a, b) => a - b);
+  const minutes = [...definition.minutes].sort((a, b) => a - b);
 
   for (const hour of hours) {
     for (const minute of minutes) {
@@ -90,27 +93,25 @@ export const getNextScheduleRunAt = (
       kst.getUTCFullYear(),
       kst.getUTCMonth(),
       kst.getUTCDate() + 1,
-      hours[0] ?? definition.hour,
-      minutes[0] ?? definition.minute,
+      hours[0],
+      minutes[0],
     ) - KST_OFFSET_MS;
   return new Date(nextDayTime).toISOString();
 };
 
 const createRecord = (
-  definition: ScheduleDefinition,
+  definition: ScheduleInfo,
   now: Date,
 ): ScheduleRunRecord => ({
   jobId: definition.id,
   label: definition.label,
-  cron: definition.cron,
-  timezone: definition.timezone,
   status: "never",
   nextRunAt: getNextScheduleRunAt(definition, now),
 });
 
 const upsertDefinition = (
   data: ScheduleRunData,
-  definition: ScheduleDefinition,
+  definition: ScheduleInfo,
   now: Date,
 ): ScheduleRunRecord => {
   const existing = data.jobs[definition.id];
@@ -118,8 +119,6 @@ const upsertDefinition = (
     ...(existing || createRecord(definition, now)),
     jobId: definition.id,
     label: definition.label,
-    cron: definition.cron,
-    timezone: definition.timezone,
     nextRunAt: getNextScheduleRunAt(definition, now),
   };
   data.jobs[definition.id] = record;
@@ -127,7 +126,7 @@ const upsertDefinition = (
 };
 
 export const registerScheduleDefinitions = (
-  definitions: ScheduleDefinition[],
+  definitions: readonly ScheduleInfo[],
   now: Date = new Date(),
 ): boolean => {
   const data = loadData();
@@ -148,7 +147,7 @@ export const registerScheduleDefinitions = (
 };
 
 export const recordScheduleRunStart = (
-  definition: ScheduleDefinition,
+  definition: ScheduleInfo,
   now: Date = new Date(),
 ): boolean => {
   const data = loadData();
@@ -163,7 +162,7 @@ export const recordScheduleRunStart = (
 };
 
 export const recordScheduleRunCompletion = (
-  definition: ScheduleDefinition,
+  definition: ScheduleInfo,
   status: "success" | "partial",
   detail: string | undefined,
   now: Date = new Date(),
@@ -182,7 +181,7 @@ export const recordScheduleRunCompletion = (
 };
 
 export const recordScheduleRunFailure = (
-  definition: ScheduleDefinition,
+  definition: ScheduleInfo,
   detail: string,
   now: Date = new Date(),
 ): boolean => {

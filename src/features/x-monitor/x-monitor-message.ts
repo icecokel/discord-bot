@@ -1,18 +1,18 @@
 import { escapeMarkdown } from "discord.js";
 import { X_ACCOUNT } from "../../utils/x-monitor-store";
 import type { XPost } from "../../utils/x-monitor-store";
-import { isQuietHours } from "../../utils/quiet-hours";
-
-export const getKstHour = (now: Date): number =>
-  new Date(now.getTime() + 9 * 60 * 60 * 1000).getUTCHours();
+import { getKstHour, getQuietHoursWindow, isQuietHours } from "../../utils/quiet-hours";
 
 // X follows the bot-wide quiet hours but keeps its own pending queue so posts are retried,
-// translated and recorded with their delivery IDs; its notifications are marked "self".
+// translated and recorded with their delivery IDs; its notifications use delivery: "direct".
 export const isXQuietTime = (now: Date): boolean => isQuietHours(now);
 
+// The first 20-minute slot after quiet hours carries the posts held overnight.
+const isMorningBatch = (now: Date): boolean =>
+  getKstHour(now) === getQuietHoursWindow()?.end && now.getUTCMinutes() < 20;
+
 export const buildXMessages = (posts: XPost[], now: Date) => {
-  const title = getKstHour(now) === 6 && new Date(now.getTime() + 9 * 3600_000).getUTCMinutes() < 20
-    ? "🌅 X 야간 업데이트" : "🆕 X 미전송 업데이트 모음";
+  const title = isMorningBatch(now) ? "🌅 X 야간 업데이트" : "🆕 X 미전송 업데이트 모음";
   const header = `${title} · @${X_ACCOUNT} · ${posts.length}건`;
   const chunks: { content: string; ids: string[]; progress: { id: string; sentParts: number }[] }[] = [];
   for (const post of [...posts].sort((a, b) => BigInt(a.id) < BigInt(b.id) ? -1 : 1)) {

@@ -64,9 +64,9 @@ export const sendGitHubTrending = async (
   try {
     await send(ownerId, buildTrendingMessages(collected.repos, now()).map((content) => ({ content })));
   } catch (error) {
-    return { status: "failure", detail: `DM 전송 실패: ${errorMessage(error)}` };
+    return { status: "failure", detail: `알림 등록 실패: ${errorMessage(error)}` };
   }
 
-  const detail = [`트렌딩 ${collected.repos.length}개 DM 전송`, ...collected.issues].join(" · ");
+  const detail = [`트렌딩 ${collected.repos.length}개 알림 등록`, ...collected.issues].join(" · ");
   return { status: collected.issues.length ? "partial" : "success", detail };
 };

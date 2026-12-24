@@ -1,4 +1,3 @@
-import type { CompanyId } from "../features/job-monitor/company-job-sources";
 import { readJson, writeJson } from "./file-manager";
 
 const FILE_NAME = "job-monitor-history.json";
@@ -14,7 +13,7 @@ export interface CompanyJobMonitorState {
 }
 
 export interface JobMonitorState {
-  companies: Partial<Record<CompanyId, CompanyJobMonitorState>>;
+  companies: Partial<Record<string, CompanyJobMonitorState>>;
 }
 
 const createEmptyState = (): JobMonitorState => ({ companies: {} });

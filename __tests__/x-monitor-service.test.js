@@ -3,18 +3,10 @@ jest.mock("../src/features/x-monitor/x-post-translation", () => ({ translateXPos
 const mockFetch = jest.fn();
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
-const mockStart = jest.fn(() => true);
-const mockComplete = jest.fn(() => true);
-const mockFailure = jest.fn(() => true);
 jest.mock("../src/features/x-monitor/x-profile-source", () => ({ fetchXProfile: (...args) => mockFetch(...args) }));
 jest.mock("../src/utils/x-monitor-store", () => ({
   ...jest.requireActual("../src/utils/x-monitor-store"),
   loadXMonitorState: () => mockLoad(), saveXMonitorState: (s) => mockSave(s),
-}));
-jest.mock("../src/utils/schedule-run-store", () => ({
-  recordScheduleRunStart: (...args) => mockStart(...args),
-  recordScheduleRunCompletion: (...args) => mockComplete(...args),
-  recordScheduleRunFailure: (...args) => mockFailure(...args),
 }));
 const { runXMonitor } = require("../src/features/x-monitor/x-monitor-service");
 const { buildXMessages } = require("../src/features/x-monitor/x-monitor-message");
@@ -24,14 +16,12 @@ const post = (id, text = `Post ${id}`) => ({
 });
 const clock = (value) => () => new Date(value);
 let stored, send, client;
-const previousEnabled = process.env.X_MONITOR_ENABLED;
 const previousAdmin = process.env.ADMIN_ID;
 beforeEach(() => {
   jest.clearAllMocks();
   // X follows the bot-wide quiet hours; use the production default (23:00~06:00 KST).
   delete process.env.NOTIFICATION_QUIET_HOURS;
   mockTranslate.mockResolvedValue("테스트 한국어 번역입니다.");
-  process.env.X_MONITOR_ENABLED = "true";
   process.env.ADMIN_ID = "123";
   stored = { version: 1, account: "thsottiaux", initializedAt: "2026-09-14T01:00:00Z",
     baselineMaxId: "100", lastCompleteMaxId: "100", notifiedIds: ["99", "100"], pending: [] };
@@ -42,8 +32,6 @@ beforeEach(() => {
   client = { users: { fetch: jest.fn().mockResolvedValue({ send }) } };
 });
 afterAll(() => {
-  if (previousEnabled === undefined) delete process.env.X_MONITOR_ENABLED;
-  else process.env.X_MONITOR_ENABLED = previousEnabled;
   if (previousAdmin === undefined) delete process.env.ADMIN_ID;
   else process.env.ADMIN_ID = previousAdmin;
 });
@@ -124,16 +112,6 @@ test("does not reset corrupt state or even start a crawl", async () => {
   expect(mockSave).not.toHaveBeenCalled();
 });
 
-test("skips concurrent manual/scheduled runs without overwriting the ledger", async () => {
-  let resolve;
-  mockFetch.mockReturnValue(new Promise(r => { resolve = r; }));
-  const first = runXMonitor(client);
-  expect((await runXMonitor(client)).status).toBe("skipped");
-  expect(mockStart).toHaveBeenCalledTimes(1);
-  resolve({ posts: [post("100")], complete: true });
-  await first;
-});
-
 test("rechecks 23:00 before every chunk", async () => {
   let time = "2026-09-14T13:59:59Z";
   stored.pending = [post("101", "a".repeat(1300)), post("102", "b".repeat(1300))];
@@ -148,13 +126,6 @@ test("keeps the checkpoint on incomplete coverage while sending observed new pos
   expect((await runXMonitor(client, clock("2026-09-14T01:00:00Z"))).status).toBe("partial");
   expect(stored.lastCompleteMaxId).toBe("100");
   expect(stored.notifiedIds).toEqual(["99", "100", "105"]);
-});
-
-test("disabled monitoring neither crawls nor writes state", async () => {
-  delete process.env.X_MONITOR_ENABLED;
-  expect((await runXMonitor(client)).status).toBe("skipped");
-  expect(mockFetch).not.toHaveBeenCalled();
-  expect(mockStart).not.toHaveBeenCalled();
 });
 
 test("keeps Unicode, mention-like text and long posts within Discord limits", () => {
@@ -313,6 +284,16 @@ test.each([
 ])("morning heading switches at the next 20-minute slot: %s", (time, title) => {
   const messages = buildXMessages([{ ...post("101"), translatedText: "번역" }], new Date(time));
   expect(messages[0].content).toContain(title);
+});
+
+test("night texts follow a customized quiet-hours window", async () => {
+  process.env.NOTIFICATION_QUIET_HOURS = "0-7";
+  stored.pending = [post("101")];
+  const held = await runXMonitor(client, clock("2026-09-14T21:00:00Z")); // 06:00 KST, still quiet
+  expect(held.detail).toContain("야간 보류 1건 · 07:00 발송 예정");
+  expect(send).not.toHaveBeenCalled();
+  await runXMonitor(client, clock("2026-09-14T22:00:00Z"));
+  expect(send.mock.calls[0][0].content).toContain("야간 업데이트");
 });
 
 afterAll(() => { process.env.NOTIFICATION_QUIET_HOURS = "off"; });

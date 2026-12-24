@@ -361,7 +361,7 @@ describe("runGitHubActionsMonitor", () => {
 
     const result = await runGitHubActionsMonitor(send, "admin-id", () => NOW, fetchImpl);
     expect(result.status).toBe("failure");
-    expect(result.detail).toContain("DM 전송 또는 이력 저장 실패");
+    expect(result.detail).toContain("알림 등록 또는 이력 저장 실패");
     expect(stored.workflows[SMOKE_KEY].seenRunKeys).toEqual([]);
 
     const retrySend = jest.fn().mockResolvedValue(undefined);

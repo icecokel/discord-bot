@@ -25,6 +25,6 @@ export const translateXPost = async (text: string): Promise<string> => {
     }
     return translation.trim();
   } catch {
-    throw new Error("X 감시 Claude 번역 실패: 다음 주간 배치에서 재시도합니다.");
+    throw new Error("X 감시 Claude 번역 실패");
   }
 };

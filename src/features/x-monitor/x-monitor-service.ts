@@ -8,18 +8,8 @@ import {
   isXPost, loadXMonitorState, saveXMonitorState, X_ACCOUNT,
 } from "../../utils/x-monitor-store";
 import type { XPost } from "../../utils/x-monitor-store";
-import {
-  recordScheduleRunStart, recordScheduleRunCompletion, recordScheduleRunFailure,
-} from "../../utils/schedule-run-store";
-import { X_PROFILE_SCHEDULE, isXMonitorEnabled } from "../../core/scheduler/schedule-definitions";
-
-export interface XMonitorResult {
-  status: "success" | "partial" | "failure" | "skipped";
-  detail: string;
-}
-
-// ponytail: process-wide lock; use a shared lock before enabling multiple PM2 instances.
-let running = false;
+import { formatQuietHoursEnd } from "../../utils/quiet-hours";
+import type { ScheduleTaskResult } from "../../core/scheduler/schedule-types";
 
 const safeError = (error: unknown): string => {
   // Do not send browser logs, URLs from errors, or authentication state to Discord.
@@ -29,26 +19,14 @@ const safeError = (error: unknown): string => {
   return "X 처리 실패: 브라우저 설치·인증·DM 권한 및 저장소 상태를 확인하세요.";
 };
 
-const record = (action: () => boolean): void => {
-  try {
-    if (!action()) console.error("[XMonitor] 실행 원장 저장 실패");
-  } catch {
-    console.error("[XMonitor] 실행 원장 저장 실패");
-  }
-};
-
+/** Always run through runSchedule: it prevents overlapping runs and records the result. */
 export const runXMonitor = async (
   client: Client,
   now: () => Date = () => new Date(),
   send?: NotificationSender,
-): Promise<XMonitorResult> => {
-  if (!isXMonitorEnabled()) return { status: "skipped", detail: "X_MONITOR_ENABLED=true 설정이 필요합니다." };
-  if (running) return { status: "skipped", detail: "X 확인이 이미 실행 중입니다." };
+): Promise<ScheduleTaskResult> => {
   const ownerId = process.env.ADMIN_ID;
   if (!ownerId) return { status: "failure", detail: "ADMIN_ID가 설정되지 않았습니다." };
-  running = true;
-  record(() => recordScheduleRunStart(X_PROFILE_SCHEDULE, now()));
-  let result: XMonitorResult;
   try {
     let state = loadXMonitorState();
     let collectionError: string | undefined;
@@ -109,25 +87,16 @@ export const runXMonitor = async (
       sent = await sendXNotifications(client, ownerId, state, now, translationFailures, send);
     }
     const detail = isXQuietTime(now())
-      ? `야간 보류 ${state.pending.length}건 · 06:00 발송 예정`
+      ? `야간 보류 ${state.pending.length}건 · ${formatQuietHoursEnd()} 발송 예정`
       : `전송 ${sent}건 · 대기 ${state.pending.length}건`;
     const issue = [collectionError || (!complete ? "coverage-gap: 수집 범위 연결 확인 필요" : ""),
       translationFailures ? `Claude 번역 실패 ${translationFailures}건 · 원문 전송${state.pending.some(post => post.originalOnly) ? " 대기" : " 완료"}` : "",
     ].filter(Boolean).join(" · ");
-    result = {
+    return {
       status: issue ? (sent > 0 || posts.length > 0 ? "partial" : "failure") : "success",
       detail: issue ? `${detail} · ${issue}` : detail,
     };
   } catch (error) {
-    result = { status: "failure", detail: safeError(error) };
-  } finally {
-    running = false;
+    return { status: "failure", detail: safeError(error) };
   }
-  if (result.status === "failure") {
-    record(() => recordScheduleRunFailure(X_PROFILE_SCHEDULE, result.detail, now()));
-  } else {
-    record(() => recordScheduleRunCompletion(X_PROFILE_SCHEDULE, result.status as "success" | "partial", result.detail, now()));
-  }
-  console.log(`[XMonitor] ${result.status} · ${result.detail}`);
-  return result;
 };

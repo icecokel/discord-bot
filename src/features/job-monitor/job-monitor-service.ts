@@ -2,10 +2,8 @@ import {
   COMPANY_JOB_SOURCES,
   fetchCompanyJobPostings,
 } from "./company-job-sources";
-import type {
-  CompanyId,
-  JobPosting,
-} from "./company-job-sources";
+import type { JobPosting } from "./company-job-sources";
+import { getErrorMessage } from "../../utils/error-message";
 import {
   getJobMonitorState,
   mergeSeenJobIds,
@@ -14,7 +12,7 @@ import {
 import { TRACKED_JOB_FILTER_VERSION } from "./tracked-job-roles";
 
 export interface JobSourceFailure {
-  companyId: CompanyId;
+  companyId: string;
   companyName: string;
   reason: string;
 }
@@ -26,11 +24,6 @@ export interface JobMonitorCheckResult {
   totalPostingCount: number;
   failures: JobSourceFailure[];
 }
-
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error && error.message.trim()
-    ? error.message
-    : String(error || "알 수 없는 오류");
 
 const sortNewestFirst = (postings: JobPosting[]): JobPosting[] =>
   [...postings].sort((a, b) => {
@@ -127,7 +120,7 @@ export const markJobPostingsAsNotified = (
 
   const state = getJobMonitorState();
   const notifiedAt = now.toISOString();
-  const idsByCompany = new Map<CompanyId, string[]>();
+  const idsByCompany = new Map<string, string[]>();
   for (const posting of postings) {
     const ids = idsByCompany.get(posting.companyId) || [];
     ids.push(posting.id);
