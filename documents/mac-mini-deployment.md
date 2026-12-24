@@ -95,7 +95,7 @@ VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다.
 ## 운영 전환
 
 - OCI 앱 번들·의존성·ARM64 Chromium을 준비하고 운영 `.env` 권한을 600으로 설정한다. Discord REST 인증, Claude 응답, 단기 날씨, 네이버 API는 준비 단계에서 확인했다.
-- 두나무 채용 목록은 같은 요청에서 Mac은 HTTP 200, OCI는 CloudFront의 HTTP 403 `Request blocked`를 반환했다. 2026-12-24에 다시 확인했을 때도 `www.dunamu.com`과 `careers.dunamu.com` 모두 서버에서만 403이었다. 차단을 우회하지 않으므로 운영에서는 두나무 공고를 받지 못하고, 스케줄 상태에 `두나무(HTTP 403 …)`로 남는다. 차단 규칙은 확인되지 않았다. 중기 날씨 API의 403은 기존 Mac 운영 환경에서도 재현된다.
+- 두나무 채용 목록은 같은 요청에서 Mac은 HTTP 200, OCI는 CloudFront의 HTTP 403 `Request blocked`를 반환했다. 2026-12-24에 다시 확인했을 때도 `www.dunamu.com`과 `careers.dunamu.com` 모두 서버에서만 403이었다. 차단 규칙은 확인되지 않았다. 차단을 우회하지 않고 2026-12-25에 감시 목록에서 뺐다. 중기 날씨 API의 403은 기존 Mac 운영 환경에서도 재현된다.
 - 관리자 설치 후 `.local/system-prepared`를 확인한다. 앱 경로에서 다음 명령으로 DOM과 실제 X 수집을 검사한다. 검사 결과에는 건수와 성공 여부만 남기고 미리보기·인증 파일은 배포 대상에서 제외한다.
 
 ```bash

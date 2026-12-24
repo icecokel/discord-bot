@@ -456,33 +456,6 @@ export const parseKakaoBankJobPostings = (
   );
 };
 
-export const parseDunamuJobPostings = (
-  html: string,
-  source: CompanyJobSource,
-): JobPosting[] => {
-  const postings: JobPosting[] = [];
-  const anchorPattern =
-    /<a\b[^>]*href=["'](https:\/\/careers\.dunamu\.com\/(?:detail\/(\d+)|careers\/[^"']*?\/detail\/(\d+)))["'][^>]*>([\s\S]*?)<\/a>/gi;
-
-  for (const match of html.matchAll(anchorPattern)) {
-    const id = match[2] || match[3] || "";
-    const titleHtml =
-      match[4].match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1] || "";
-    const title = stripHtml(titleHtml).replace(/\s*-\s*$/, "");
-    if (!id || !title) continue;
-
-    postings.push({
-      id,
-      companyId: source.id,
-      companyName: source.name,
-      title,
-      url: match[1],
-    });
-  }
-
-  return dedupePostings(postings);
-};
-
 export const parseLeverJobPostings = (
   data: unknown,
   source: CompanyJobSource,
@@ -785,11 +758,6 @@ const fetchKakaoBankJobs = async (
   );
 };
 
-const fetchDunamuJobs = async (
-  source: CompanyJobSource,
-): Promise<JobPosting[]> =>
-  parseDunamuJobPostings(await fetchText(source.careersUrl), source);
-
 const fetchHyperconnectJobs = async (
   source: CompanyJobSource,
 ): Promise<JobPosting[]> =>
@@ -890,12 +858,6 @@ export const COMPANY_JOB_SOURCES: readonly CompanyJobSource[] = [
     name: "카카오뱅크",
     careersUrl: "https://recruit.kakaobank.com/jobs",
     fetchPostings: fetchKakaoBankJobs,
-  },
-  {
-    id: "dunamu",
-    name: "두나무",
-    careersUrl: "https://www.dunamu.com/careers/jobs",
-    fetchPostings: fetchDunamuJobs,
   },
   {
     id: "hyperconnect",

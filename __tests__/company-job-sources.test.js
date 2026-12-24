@@ -5,7 +5,6 @@ const {
   parseAblyJobPostings,
   parseCoupangJobPostings,
   parseDaangnJobPostings,
-  parseDunamuJobPostings,
   parseGreetingJobPostings,
   parseKakaoJobPostings,
   parseKakaoBankJobPostings,
@@ -344,32 +343,6 @@ describe("company job source parsers", () => {
         title: "서비스 기획자 - 대화형 AI 서비스",
         url: "https://recruit.kakaobank.com/jobs/261154",
       }),
-    ]);
-  });
-
-  test("parses Dunamu careers links and preserves frontend titles", () => {
-    const source = {
-      id: "dunamu",
-      name: "두나무",
-      careersUrl: "https://www.dunamu.com/careers/jobs",
-    };
-    const html = `
-      <li>
-        <a href="https://careers.dunamu.com/detail/588">
-          <p>Frontend Engineer_데이터 프로덕트 서비스 개발<i>-</i></p>
-          <em>Engineering</em>
-        </a>
-      </li>
-    `;
-
-    expect(parseDunamuJobPostings(html, source)).toEqual([
-      {
-        id: "588",
-        companyId: "dunamu",
-        companyName: "두나무",
-        title: "Frontend Engineer_데이터 프로덕트 서비스 개발",
-        url: "https://careers.dunamu.com/detail/588",
-      },
     ]);
   });
 

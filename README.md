@@ -152,7 +152,6 @@ npm run check:x-profile -- --translate
 | 오늘의집 | [Bucketplace Careers](https://www.bucketplace.com/careers/?region=&team=dev) |
 | 컬리 | [Kurly Careers](https://kurly.career.greetinghr.com/ko/recruiting) |
 | 카카오뱅크 | [KakaoBank Careers](https://recruit.kakaobank.com/jobs) |
-| 두나무 | [Dunamu Careers](https://www.dunamu.com/careers/jobs) |
 | 하이퍼커넥트 | [Hyperconnect Careers](https://career.hyperconnect.com/jobs/) |
 | 센드버드 | [Sendbird Careers](https://sendbird.com/careers) |
 | 몰로코 | [Moloco Careers](https://www.moloco.com/ko/open-positions) |

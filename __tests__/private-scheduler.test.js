@@ -373,12 +373,12 @@ describe("private scheduler morning briefing", () => {
       initializedCompanies: [],
       successfulCompanyCount: 15,
       totalPostingCount: 37,
-      failures: [{ companyName: "두나무", reason: "HTTP 403 Forbidden" }],
+      failures: [{ companyName: "카카오뱅크", reason: "HTTP 403 Forbidden" }],
     });
 
     await expect(sendJobPostingNotifications("admin-id", jest.fn())).resolves.toEqual({
       status: "partial",
-      detail: "15개 회사 37개 공고 확인 · 신규 없음 · 조회 실패: 두나무(HTTP 403 Forbidden)",
+      detail: "15개 회사 37개 공고 확인 · 신규 없음 · 조회 실패: 카카오뱅크(HTTP 403 Forbidden)",
     });
   });
 
