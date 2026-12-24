@@ -2,7 +2,7 @@
 
 ## 현재 운영 상태
 
-2026-11-11 KST에 Discord 봇과 `main`의 빌드·배포를 춘천 OCI로 이관했다. 앱 경로는 `/srv/discord-bot`(전용 계정 `discord-bot` 소유, 계정 분리 전에는 `/home/ubuntu/discord-bot`)이고, Linux ARM64 러너 이름과 전용 레이블은 `discord-bot-oci`다. 봇과 러너의 systemd 서비스는 모두 활성화돼 있다. Mac의 봇 LaunchAgent `com.icecokel.discord-bot`은 중지하고 자동 시작을 해제했다. 기존 Mac 러너는 등록 상태를 유지한다.
+2026-11-11 KST에 Discord 봇과 `main`의 빌드·배포를 춘천 OCI로 이관했다. 앱 경로는 `/srv/discord-bot`(전용 계정 `discord-bot` 소유, 계정 분리 전에는 `/home/ubuntu/discord-bot`)이고, Linux ARM64 러너 이름과 전용 레이블은 `discord-bot-oci`다. 봇과 러너의 systemd 서비스는 모두 활성화돼 있다. Mac의 봇 LaunchAgent `com.icecokel.discord-bot`은 중지하고 자동 시작을 해제했다. 기존 Mac 러너는 2026-11-15 GitHub 등록을 해제하고 삭제했다.
 
 - 23:40 KST Mac에서 X 스케줄이 끝난 뒤 실행 중인 작업이 0개인 것을 확인했다. Mac 봇을 종료한 후 `dist/data/` 전체를 OCI에 복사하고 JSON 4개의 파일 목록·SHA-256·JSON 파싱 결과를 확인한 뒤 OCI 봇을 시작했다.
 - [첫 운영 배포](https://github.com/icecokel/discord-bot/actions/runs/43041159820)는 OCI 러너에서 테스트 39개 묶음·342개, 타입 검사, 빌드, 로컬 배포를 통과했다. 운영 번들 두 개와 패키지 파일 두 개가 러너의 빌드 결과와 일치했다.
@@ -12,7 +12,7 @@
 
 ## 운영 서버 접속
 
-운영 서버는 춘천 OCI 1호기(`oci-termux-prod-01`)다. 봇(`discord-bot.service`)과 배포 러너(`discord-bot-oci`)가 모두 전용 계정 `discord-bot`으로 실행되며, 운영 작업도 이 계정으로 접속해서 한다.
+운영 서버는 춘천 OCI 1호기(`oci-termux-prod-01`, 2026-12-22부터 1 OCPU·6GB)이며 VSCoke API·PostgreSQL과 함께 쓴다. 봇(`discord-bot.service`)과 배포 러너(`discord-bot-oci`)가 모두 전용 계정 `discord-bot`으로 실행되며, 운영 작업도 이 계정으로 접속해서 한다.
 
 ```bash
 ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
