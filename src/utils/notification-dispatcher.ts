@@ -177,7 +177,7 @@ const runDispatch = async (
   // The one quiet-hours rule: the queue is held, not the sources.
   const quiet = isQuietHours(now);
   const ready = entries
-    .filter((entry) => (entry.immediate || !quiet) &&
+    .filter((entry) => !quiet &&
       (!entry.nextAttemptAt || Date.parse(entry.nextAttemptAt) <= now.getTime()))
     .sort((a, b) => a.enqueuedAt.localeCompare(b.enqueuedAt) || (a.order ?? 0) - (b.order ?? 0));
   result.waiting = entries.length - ready.length;
@@ -194,7 +194,7 @@ const runDispatch = async (
   }
 
   for (const [ownerId, { queued, direct: directItems }] of owners) {
-    const overnight = queued.filter((entry) => !entry.immediate && isQuietHours(new Date(entry.enqueuedAt))).length;
+    const overnight = queued.filter((entry) => isQuietHours(new Date(entry.enqueuedAt))).length;
     const header = overnight ? `🌙 야간(${formatQuietHours()})에 쌓인 알림 ${overnight}건` : undefined;
     const items: Item[] = [
       ...queued.map((entry) => queuedItem(entry, now)),
@@ -210,7 +210,7 @@ let chain: Promise<unknown> = Promise.resolve();
 
 /**
  * Drains the notification queue (plus any direct notifications) into Discord DMs.
- * Runs one at a time so a minute tick and a manual command never send the same entry twice.
+ * Runs one at a time so overlapping minute ticks never send the same entry twice.
  */
 export const dispatchNotifications = (
   client: Client,

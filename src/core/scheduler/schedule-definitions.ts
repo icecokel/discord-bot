@@ -14,16 +14,6 @@ const EVERY_HOUR = Array.from({ length: 24 }, (_, hour) => hour);
 const unlessTurnedOff = (envName: string) => (): boolean =>
   !/^(false|0|off|no)$/i.test(process.env[envName]?.trim() || "");
 
-// /관리자 X확인도 같은 정의로 실행하므로 이름을 붙여 둔다.
-export const X_PROFILE_SCHEDULE: ScheduleDefinition = {
-  id: "x-profile",
-  label: "X 업데이트",
-  hours: EVERY_HOUR,
-  minutes: [0, 20, 40],
-  isEnabled: () => process.env.X_MONITOR_ENABLED === "true",
-  run: ({ client, send }) => runXMonitor(client, undefined, send),
-};
-
 /**
  * 모든 스케줄의 유일한 정의다. 추가·삭제·시각 변경은 여기만 고치면 실행, 실행 원장,
  * /관리자 스케줄상태에 함께 반영된다. 같은 시각의 알림은 이 순서대로 한 DM에 합친다.
@@ -50,7 +40,14 @@ export const SCHEDULE_DEFINITIONS: readonly ScheduleDefinition[] = [
     minutes: [0],
     run: ({ ownerId, send }) => sendJobPostingNotifications(ownerId, send),
   },
-  X_PROFILE_SCHEDULE,
+  {
+    id: "x-profile",
+    label: "X 업데이트",
+    hours: EVERY_HOUR,
+    minutes: [0, 20, 40],
+    isEnabled: () => process.env.X_MONITOR_ENABLED === "true",
+    run: ({ client, send }) => runXMonitor(client, undefined, send),
+  },
   {
     // 실패 알림이 늦으면 다음 배포·smoke까지 문제가 이어지므로 10분마다 확인한다.
     // 워크플로 2개 기준 시간당 12회로, 토큰 없는 GitHub API 한도(시간당 60회)의 1/5이다.
@@ -71,8 +68,5 @@ export const SCHEDULE_DEFINITIONS: readonly ScheduleDefinition[] = [
   },
 ];
 
-export const isScheduleEnabled = (schedule: ScheduleDefinition): boolean =>
-  schedule.isEnabled?.() ?? true;
-
 export const getEnabledScheduleDefinitions = (): ScheduleDefinition[] =>
-  SCHEDULE_DEFINITIONS.filter(isScheduleEnabled);
+  SCHEDULE_DEFINITIONS.filter((schedule) => schedule.isEnabled?.() ?? true);

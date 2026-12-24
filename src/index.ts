@@ -12,14 +12,8 @@ import {
 import { handleNaturalLanguageMessage } from "./core/natural-language-router";
 
 // 관리자 명령어 모듈 로드 (자동 등록)
-import "./features/admin/commands/admin-data";
 import "./features/admin/commands/admin-ai";
-import "./features/admin/commands/admin-help";
-import "./features/admin/commands/admin-server";
 import "./features/admin/commands/admin-schedule";
-import "./features/admin/commands/admin-job-postings";
-import "./features/admin/commands/admin-x-monitor";
-import "./features/admin/commands/admin-github-trending";
 
 // Discord Client에 prefix 명령어 레지스트리를 연결한다.
 declare module "discord.js" {

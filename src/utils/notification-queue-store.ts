@@ -14,8 +14,6 @@ export interface QueuedNotification {
   enqueuedAt: string;
   /** Tie-breaker for entries queued in the same instant (a minute's tasks, in schedule order). */
   order?: number;
-  /** Requested by the admin (manual command): delivered even during quiet hours. */
-  immediate?: true;
   attempts: number;
   nextAttemptAt?: string;
   lastError?: string;
@@ -30,7 +28,7 @@ export interface NotificationQueueState {
   droppedCount?: number;
 }
 
-export type NewQueuedNotification = Pick<QueuedNotification, "ownerId" | "content" | "immediate" | "order">;
+export type NewQueuedNotification = Pick<QueuedNotification, "ownerId" | "content" | "order">;
 
 let sequence = 0;
 // Under Jest the queue lives on the test file's global so a setup hook can reset it without
@@ -88,14 +86,13 @@ export const enqueueNotifications = (
 ): QueuedNotification[] => {
   if (!entries.length) return [];
   const state = loadNotificationQueue();
-  const queued = entries.map(({ ownerId, content, immediate, order }): QueuedNotification => ({
+  const queued = entries.map(({ ownerId, content, order }): QueuedNotification => ({
     id: `${now.getTime()}-${process.pid}-${(sequence += 1)}`,
     ownerId,
     content,
     enqueuedAt: now.toISOString(),
     attempts: 0,
     ...(order !== undefined ? { order } : {}),
-    ...(immediate ? { immediate: true as const } : {}),
   }));
   state.entries.push(...queued);
   prune(state, now);

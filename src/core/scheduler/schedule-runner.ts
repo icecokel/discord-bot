@@ -29,8 +29,8 @@ const record = (label: string, step: string, write: () => boolean): void => {
 };
 
 /**
- * 스케줄 하나를 실행하고 결과를 실행 원장에 남긴다. 정해진 시각의 실행과 관리자의 수동 실행이
- * 모두 이 함수를 거치므로 같은 작업이 겹쳐 돌지 않는다. 오류는 던지지 않고 failure로 돌려준다.
+ * 스케줄 하나를 실행하고 결과를 실행 원장에 남긴다. 앞선 실행이 다음 시각까지 끝나지 않으면
+ * 새 실행은 건너뛴다. 오류는 던지지 않고 failure로 돌려준다.
  */
 export const runSchedule = async (
   schedule: ScheduleDefinition,

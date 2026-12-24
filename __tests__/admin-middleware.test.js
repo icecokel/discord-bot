@@ -29,7 +29,7 @@ describe("admin middleware", () => {
       registerAdminCommand,
     } = require("../src/core/admin-middleware");
     const handler = jest.fn().mockResolvedValue(undefined);
-    registerAdminCommand("점검", handler, "점검");
+    registerAdminCommand("점검", handler);
 
     const message = createMessage("/점검 지금");
     const handled = await handleAdminCommand(message);
@@ -44,7 +44,7 @@ describe("admin middleware", () => {
       registerAdminCommand,
     } = require("../src/core/admin-middleware");
     const handler = jest.fn().mockResolvedValue(undefined);
-    registerAdminCommand("로그", handler, "로그");
+    registerAdminCommand("로그", handler);
 
     const message = createMessage("/관리자 로그 10");
     const handled = await handleAdminCommand(message);
@@ -59,8 +59,8 @@ describe("admin middleware", () => {
       registerAdminCommand,
     } = require("../src/core/admin-middleware");
     const handler = jest.fn().mockResolvedValue(undefined);
-    registerAdminCommand("데이터", handler, "데이터");
-    registerAdminCommand("관리자", handler, "목록");
+    registerAdminCommand("데이터", handler);
+    registerAdminCommand("관리자", handler);
 
     for (const content of ["데이터 분석 도와줘", "데이터", "관리자 데이터"]) {
       expect(await handleAdminCommand(createMessage(content))).toBe(false);
@@ -77,7 +77,7 @@ describe("admin middleware", () => {
       registerAdminCommand,
     } = require("../src/core/admin-middleware");
     const handler = jest.fn().mockResolvedValue(undefined);
-    registerAdminCommand("점검", handler, "점검");
+    registerAdminCommand("점검", handler);
 
     const message = createMessage("/점검", "other-id");
     const handled = await handleAdminCommand(message);

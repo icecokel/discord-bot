@@ -60,7 +60,7 @@ export const formatNotificationQueueStatus = (
 ): string => {
   const retrying = state.entries.filter((entry) => entry.attempts > 0).length;
   const quiet = isQuietHours(now);
-  const held = quiet ? state.entries.filter((entry) => !entry.immediate && entry.attempts === 0).length : 0;
+  const held = quiet ? state.entries.filter((entry) => entry.attempts === 0).length : 0;
   const lines = [
     `대기: ${state.entries.length}건${held ? ` (야간 홀드 ${held}건)` : ""}${retrying ? ` · 재시도 대기 ${retrying}건` : ""}`,
     `야간 홀드: ${formatQuietHours()}${quiet ? " · 지금 홀드 중" : ""}`,
@@ -113,10 +113,6 @@ const handleScheduleStatus = async (message: Message): Promise<void> => {
   await message.reply({ embeds: [embed] });
 };
 
-registerAdminCommand(
-  "스케줄상태",
-  handleScheduleStatus,
-  "최근 스케줄 실행 결과와 다음 실행 시간 확인",
-);
+registerAdminCommand("스케줄상태", handleScheduleStatus);
 
 export { handleScheduleStatus };

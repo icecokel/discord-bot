@@ -50,13 +50,6 @@ describe("the queue is held at night", () => {
     ]);
   });
 
-  test("admin-requested results go out immediately, without releasing the held queue", async () => {
-    await runNotificationBatch(client, [(deliver) => deliver("owner", [{ content: "밤 알림" }])], { now: () => kst("01:00") });
-    await sendNotifications(client, "owner", [{ content: "수동 확인 결과" }], { now: () => kst("01:20"), immediate: true });
-    expect(userSend.mock.calls.map(([options]) => options.content)).toEqual(["수동 확인 결과"]);
-    expect(queued().map((entry) => entry.content)).toEqual(["밤 알림"]);
-  });
-
   test("direct sources (X) are not held by the queue; they apply quiet hours themselves", async () => {
     await sendNotifications(client, "owner", [{ content: "X", delivery: "direct" }], { now: () => kst("01:20") });
     expect(userSend).toHaveBeenCalledTimes(1);
@@ -101,14 +94,6 @@ describe("06:00 release", () => {
     await runNotificationBatch(client, [], { now: () => kst("06:01") });
     expect(queued()).toEqual([]);
     expect(userSend).toHaveBeenCalledTimes(2);
-  });
-
-  test("an immediate entry that failed at night is retried at night", async () => {
-    userSend.mockRejectedValueOnce(new Error("DM closed"));
-    await sendNotifications(client, "o", [{ content: "수동" }], { now: () => kst("01:00"), immediate: true });
-    await runNotificationBatch(client, [], { now: () => kst("01:01") });
-    expect(userSend).toHaveBeenCalledTimes(2);
-    expect(queued()).toEqual([]);
   });
 });
 

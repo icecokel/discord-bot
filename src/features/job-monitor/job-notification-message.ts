@@ -17,10 +17,8 @@ export interface JobPostingMessageChunk {
   postings: JobPosting[];
 }
 
-const buildJobPostingMessageChunks = (
+export const buildJobPostingNotificationChunks = (
   postings: JobPosting[],
-  title: string,
-  continuationTitle: string,
 ): JobPostingMessageChunk[] => {
   if (postings.length === 0) return [];
 
@@ -41,7 +39,7 @@ const buildJobPostingMessageChunks = (
   }
 
   const messages: JobPostingMessageChunk[] = [];
-  let current = title;
+  let current = `💼 **새 채용공고 ${postings.length}건**`;
   let currentPostings: JobPosting[] = [];
   for (const line of lines) {
     const candidate = `${current}\n${line.text}`;
@@ -53,7 +51,7 @@ const buildJobPostingMessageChunks = (
 
     if (currentPostings.length > 0) {
       messages.push({ content: current, postings: currentPostings });
-      current = `${continuationTitle}\n${line.text}`;
+      current = `💼 **새 채용공고 (계속)**\n${line.text}`;
       currentPostings = line.posting ? [line.posting] : [];
     } else {
       current = candidate;
@@ -70,21 +68,3 @@ const buildJobPostingMessageChunks = (
         : message.content.slice(0, DISCORD_MESSAGE_LIMIT),
   }));
 };
-
-export const buildJobPostingNotificationChunks = (
-  postings: JobPosting[],
-): JobPostingMessageChunk[] =>
-  buildJobPostingMessageChunks(
-    postings,
-    `💼 **새 채용공고 ${postings.length}건**`,
-    "💼 **새 채용공고 (계속)**",
-  );
-
-export const buildCurrentJobPostingMessages = (
-  postings: JobPosting[],
-): string[] =>
-  buildJobPostingMessageChunks(
-    postings,
-    `💼 **현재 감시 직군 채용공고 ${postings.length}건**`,
-    "💼 **현재 감시 직군 채용공고 (계속)**",
-  ).map(({ content }) => content);

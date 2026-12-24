@@ -28,8 +28,6 @@ export type NotificationSender = (ownerId: string, messages: Notification[]) => 
 
 export interface DeliveryOptions {
   now?: () => Date;
-  /** Admin-requested results (manual commands) are delivered even during quiet hours. */
-  immediate?: boolean;
 }
 
 interface Submission {
@@ -59,7 +57,6 @@ const submit = (
       ownerId,
       content,
       ...(order !== undefined ? { order } : {}),
-      ...(options.immediate ? { immediate: true as const } : {}),
     })),
     (options.now || (() => new Date()))(),
   );
@@ -96,7 +93,7 @@ const submit = (
   return { direct, done: Promise.all(pending).then(() => undefined) };
 };
 
-/** Queues one source's notifications and dispatches right away (manual commands, ad-hoc sends). */
+/** Queues one source's notifications and dispatches right away, outside a scheduled minute. */
 export const sendNotifications = async (
   client: Client,
   ownerId: string,

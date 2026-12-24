@@ -1,7 +1,6 @@
 require("ts-node/register/transpile-only");
 
 const {
-  buildCurrentJobPostingMessages,
   buildJobPostingNotificationChunks,
 } = require("../src/features/job-monitor/job-notification-message");
 
@@ -51,21 +50,5 @@ describe("job posting notification message", () => {
         expect(chunk.content).toContain(posting.url);
       }
     }
-  });
-
-  test("formats current job postings with a distinct heading", () => {
-    const messages = buildCurrentJobPostingMessages([
-      {
-        id: "1",
-        companyId: "naver",
-        companyName: "네이버",
-        title: "Frontend Engineer",
-        url: "https://recruit.navercorp.com/rcrt/view.do?annoId=1",
-      },
-    ]);
-
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain("현재 감시 직군 채용공고 1건");
-    expect(messages[0]).toContain("**네이버**");
   });
 });

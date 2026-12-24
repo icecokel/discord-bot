@@ -28,4 +28,4 @@ const aiHandler = async (message: Message, args: string[]) => {
 };
 
 // 명령어 등록
-registerAdminCommand("질문", aiHandler, "AI 채팅");
+registerAdminCommand("질문", aiHandler);
