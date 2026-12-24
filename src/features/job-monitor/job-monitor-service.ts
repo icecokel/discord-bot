@@ -12,7 +12,6 @@ import {
 import { TRACKED_JOB_FILTER_VERSION } from "./tracked-job-roles";
 
 export interface JobSourceFailure {
-  companyId: string;
   companyName: string;
   reason: string;
 }
@@ -53,7 +52,6 @@ export const checkForNewJobPostings = async (
     const source = COMPANY_JOB_SOURCES[index];
     if (result.status === "rejected") {
       failures.push({
-        companyId: source.id,
         companyName: source.name,
         reason: getErrorMessage(result.reason),
       });

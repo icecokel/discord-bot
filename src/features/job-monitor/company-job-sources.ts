@@ -748,7 +748,7 @@ const fetchGreetingJobs = async (
   parseGreetingJobPostings(await fetchText(source.careersUrl), source);
 
 const fetchKakaoBankPage = async (pageNumber: number): Promise<unknown> =>
-  fetchJson("https://recruit.kakaobank.com/api/recruits", {
+  fetchJson("https://recruit.kakaobank.com/api/notices/search", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

@@ -178,7 +178,7 @@ describe("job monitor service", () => {
     expect(result.successfulCompanyCount).toBe(1);
     expect(result.failures).toEqual([
       expect.objectContaining({
-        companyId: "kakao",
+        companyName: "카카오",
         reason: "카카오 응답 오류",
       }),
     ]);

@@ -24,7 +24,7 @@ export const sendJobPostingNotifications = async (
   }
 
   const failedCompanies = result.failures.map(
-    (failure) => failure.companyName,
+    ({ companyName, reason }) => `${companyName}(${reason})`,
   );
   const failureDetail =
     failedCompanies.length > 0

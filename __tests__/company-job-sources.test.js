@@ -517,4 +517,27 @@ describe("company job source parsers", () => {
       global.fetch = originalFetch;
     }
   });
+
+  test("reads every page of KakaoBank's notice search", async () => {
+    const source = COMPANY_JOB_SOURCES.find(({ id }) => id === "kakaobank");
+    const notice = (recruitNoticeSn) => ({
+      recruitNoticeSn, recruitNoticeName: "프론트엔드 개발자",
+      receiveStartDatetime: "2026-01-01 10:00:00", receiveEndDatetime: "2999-12-31 23:59:59",
+    });
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn(async (_url, { body }) => {
+      const { pageNumber } = JSON.parse(body);
+      return { ok: true, status: 200, json: async () => ({ paging: { pageNumber, totalPages: 2 }, list: [notice(pageNumber)] }) };
+    });
+
+    try {
+      const postings = await fetchCompanyJobPostings(source);
+      expect(postings.map(({ id }) => id)).toEqual(["1", "2"]);
+      expect(global.fetch.mock.calls.map(([url, { method }]) => `${method} ${url}`)).toEqual(
+        Array(2).fill("POST https://recruit.kakaobank.com/api/notices/search"),
+      );
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });

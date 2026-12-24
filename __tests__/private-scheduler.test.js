@@ -78,13 +78,7 @@ const runNotifier = (notifier, client) =>
 const forecast = {
   today: {
     date: "20260708",
-    current: {
-      temp: 24,
-      sky: "맑음 ☀️",
-      pty: "",
-      pop: 10,
-      desc: "맑음 ☀️",
-    },
+    current: { desc: "맑음 ☀️" },
     min: 20,
     max: 28,
     popMax: 20,
@@ -373,6 +367,21 @@ describe("private scheduler morning briefing", () => {
     expect(mockMarkJobPostingsAsNotified).not.toHaveBeenCalled();
   });
 
+  test("names the companies that could not be checked and why", async () => {
+    mockCheckForNewJobPostings.mockResolvedValue({
+      newPostings: [],
+      initializedCompanies: [],
+      successfulCompanyCount: 15,
+      totalPostingCount: 37,
+      failures: [{ companyName: "두나무", reason: "HTTP 403 Forbidden" }],
+    });
+
+    await expect(sendJobPostingNotifications("admin-id", jest.fn())).resolves.toEqual({
+      status: "partial",
+      detail: "15개 회사 37개 공고 확인 · 신규 없음 · 조회 실패: 두나무(HTTP 403 Forbidden)",
+    });
+  });
+
   test("sends new job postings to the admin and marks them as notified", async () => {
     const posting = {
       id: "P-1",
@@ -650,7 +659,7 @@ describe("private scheduler morning briefing", () => {
     const { enqueueNotifications, loadNotificationQueue } = require("../src/utils/notification-queue-store");
     delete process.env.NOTIFICATION_QUIET_HOURS;
     try {
-      enqueueNotifications([{ ownerId: "admin-id", content: "🚨 GitHub Actions 실패", embeds: [] }],
+      enqueueNotifications([{ ownerId: "admin-id", content: "🚨 GitHub Actions 실패" }],
         new Date("2026-07-17T17:30:00Z")); // 02:30 KST
       const send = jest.fn().mockResolvedValue({ id: "1", channelId: "dm" });
       const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
