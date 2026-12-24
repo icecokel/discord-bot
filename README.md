@@ -9,7 +9,7 @@
 | 구분 | 설명 | 예 | 추가하는 곳 |
 | --- | --- | --- | --- |
 | Claude 도구 | Claude가 답변하면서 직접 호출해 데이터를 조회합니다. | Gmail 검색·읽기 | `src/core/ai/admin-ai-tools.ts`에 toolset 등록 |
-| 스케줄 | 정해진 시각에 스스로 실행하고 결과를 관리자 DM으로 보냅니다. | 아침 브리핑, 깃 트렌드, 날씨, 채용공고, X·GitHub Actions 감시 | `src/core/scheduler/schedule-definitions.ts`와 `private-scheduler.ts` |
+| 스케줄 | 정해진 시각에 스스로 실행하고 결과를 관리자 DM으로 보냅니다. | 아침 브리핑, 깃 트렌드, 날씨, 채용공고, X·GitHub Actions 감시 | `src/core/scheduler/schedule-definitions.ts`의 `SCHEDULE_DEFINITIONS`에 항목 하나 추가 |
 
 새 기능은 우선 Claude 도구로 노출하는 것을 기본으로 하고, 시간에 맞춰 알려야 하는 것만 스케줄로 둡니다. `/관리자 ...` 명령은 운영 점검과 수동 실행용으로 유지합니다.
 
@@ -45,7 +45,7 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - **야간 홀드:** 발송기는 KST 23:00~06:00에 큐를 비우지 않습니다. 06:00이 되면 쌓인 알림을 오래된 순으로 `🌙 야간(23:00~06:00)에 쌓인 알림 N건` 아래에 생성 시각과 함께 묶어 보냅니다. 같은 시각의 아침 브리핑과 길이가 맞으면 한 DM으로 합칩니다. 06:00에 봇이 꺼져 있었으면 켜진 뒤 1분 안에 보냅니다. 시간대는 `NOTIFICATION_QUIET_HOURS`(KST `시작-끝`, 기본 `23-6`, `off`로 끔)로 바꿉니다.
 - **발송 주기:** 스케줄러는 1분마다 그 분의 작업을 모두 실행해 큐에 넣은 뒤 발송기를 한 번 돌립니다. 같은 분에 생긴 알림은 스케줄 순서대로 한 DM에 최대한 합칩니다(2,000자, 임베드 10개까지).
 - **재시도:** DM 전송이 실패하면 알림은 큐에 남고 1분, 2분, 4분… 최대 30분 간격으로 다시 보냅니다. 소스(채용공고 등)는 다시 실행하지 않습니다. 5분 넘게 기다린 알림에는 생성 시각(`🕐 HH:MM`)이 붙습니다.
-- **완료 기준:** 소스는 알림이 큐 파일에 저장된 순간 처리 완료로 넘어갑니다(채용공고·Actions 이력 등). 큐에 저장하지 못하면 전송 실패로 보고 소스가 다음 주기에 다시 시도합니다. 실행 원장의 "DM 전송"은 "큐 등록"을 뜻하고, 실제 발송 여부는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 봅니다.
+- **완료 기준:** 소스는 알림이 큐 파일에 저장된 순간 처리 완료로 넘어갑니다(채용공고·Actions 이력 등). 큐에 저장하지 못하면 실패로 보고 소스가 다음 주기에 다시 시도합니다. 실행 원장에는 "알림 등록"으로 남고, 실제 발송 여부는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 봅니다.
 - **한도:** 큐는 최대 300건, 3일까지 보관하고 넘치면 오래된 것부터 버리며 버린 건수를 상태에 남깁니다.
 - **즉시 발송:** 관리자가 직접 요청한 결과(`/관리자 깃트렌드`)는 큐에 넣되 야간에도 바로 보냅니다. 관리자 DM 답변과 배포 후 준비 완료 알림은 큐를 거치지 않습니다.
 - **X 감시:** 번역, 분할 발송 위치, 발송 메시지 ID 기록을 위해 자체 대기열을 유지하며, 큐를 거치지 않고 발송기가 같은 DM에 함께 실어 보냅니다. 시간 기준은 같습니다(23:00~06:00 수집만, 06:00부터 발송). 큐로 옮기는 작업은 다음 단계입니다.
@@ -63,7 +63,7 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - DM에는 워크플로 이름, 결과, 브랜치, 짧은 SHA, 트리거(`schedule`·`workflow_dispatch`·`push` 등), 재실행 회차(2회차 이상), 완료 시각(KST), 실행 링크가 들어갑니다.
 - 실패 알림을 보낸 워크플로가 다음에 성공하면 복구 DM을 한 번 보냅니다. 알림을 보내지 않은 실패(기준선 이전) 뒤의 성공에는 복구 DM을 보내지 않습니다.
 - 실패 알림도 [알림 큐](#알림-큐와-야간-홀드)에 쌓였다가, 23:00~06:00에 생긴 것은 06:00에 보냅니다. 같은 시각에 다른 스케줄 알림이 있으면 기존 규칙대로 한 DM으로 합칩니다.
-- 실행 키(`run.id:run_attempt`)를 `github-actions-monitor-history.json`에 저장하므로 재시작해도 같은 실행을 다시 보내지 않습니다. 실패한 실행을 재실행해 다시 실패하면 새 회차로 한 번 더 알립니다. 알림 대상 실행은 DM 전송에 성공한 뒤에만 기록하므로 전송 실패 시 다음 주기에 다시 보냅니다.
+- 실행 키(`run.id:run_attempt`)를 `github-actions-monitor-history.json`에 저장하므로 재시작해도 같은 실행을 다시 보내지 않습니다. 실패한 실행을 재실행해 다시 실패하면 새 회차로 한 번 더 알립니다. 알림 대상 실행은 알림 큐에 저장된 뒤에만 기록하므로 저장에 실패하면 다음 주기에 다시 시도합니다. 큐에 저장된 뒤의 DM 재시도는 발송기가 맡습니다.
 - 이력이 없는 첫 확인은 기준선입니다. 해당 워크플로의 **가장 최근 완료 실행이 알림 대상 결과이고 24시간 안에 끝났을 때만 그 한 건을** 알리고, 나머지 최근 20건은 조용히 기록합니다. 뒤에 성공한 실행이 있는 실패는 이미 해결된 것이라 실패·복구 DM을 모두 보내지 않습니다. 배포 직전에 깨져 아직 고쳐지지 않은 상태는 놓치지 않고, 해결된 과거 실패로 소음을 만들지 않기 위해서입니다. 감시 대상에 새 워크플로를 추가해도 같은 규칙이 워크플로별로 적용됩니다.
 - 네트워크·HTTP 오류는 DM 없이 로그와 `schedule-run-history.json`에만 남기고 다음 주기에 다시 시도합니다. 한 워크플로가 실패해도 나머지는 계속 확인합니다. 403/429 속도 제한 응답은 `retry-after` 또는 `x-ratelimit-reset` 시각까지 요청을 멈추고, 정상 응답에서 `x-ratelimit-remaining`이 0이면 다음 요청을 reset 이후로 미룹니다. 대기 시각은 이력 파일에 저장해 재시작 후에도 지킵니다.
 - 결과는 `/관리자 스케줄상태`의 `GitHub Actions 감시` 항목에서 확인합니다.
@@ -114,7 +114,7 @@ gh workflow run production-chat-smoke.yml -R icecokel/VSCoke -f force_failure=tr
 
 `X_MONITOR_ENABLED=true`로 활성화하면 창 모드 Chromium으로 `https://x.com/thsottiaux`를 매시 00분·20분·40분에 확인합니다. 발송 완료 이력에 없는 글은 첫 수집부터 알림 대상입니다. 미발송 글의 원문 전체와 번역에 성공한 경우 Claude API 한국어 번역을 관리자 DM으로 공유하며, **KST 23:00~다음 날 06:00에는 수집만 하고 06:00 배치에서 모아서 알립니다**([알림 큐와 야간 홀드](#알림-큐와-야간-홀드)). 긴 모음은 여러 메시지로 나눕니다. 발송에 성공한 메시지마다 `x-profile-history.json`의 `deliveries`에 발송 시각(UTC), 수신자·채널·메시지 ID, 실제 발송 내용, 포함 글 ID와 전송 완료 글 ID를 저장합니다. 06:00 수집 실패 시에도 저장된 대기 글은 보내고, 발송 실패·재시작 시 미전송분은 다음 주간 배치에서 재시도합니다.
 
-번역은 주간 발송 전에 실행하고 성공한 번역을 이력에 저장합니다. 번역에 실패하면 관리자에게 별도 경고 DM을 보내고, 해당 글도 실패 표시와 함께 원문을 발송합니다. 경고 DM 전송에 실패해도 원문 발송을 계속하며, 게시물 DM 전송에 실패하면 다음 주간 배치에서 이어 보냅니다. 다른 글의 번역과 발송은 계속합니다. 원문·번역은 길어도 생략하지 않고 분할하며 전송된 부분의 위치도 저장합니다. `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_TIMEOUT_MS` 설정을 사용합니다.
+번역은 주간 발송 전에 실행하고 성공한 번역을 이력에 저장합니다. 번역에 실패한 글은 실패 표시와 함께 원문만 발송하고 다시 번역하지 않습니다. 실패 건수는 그 배치의 첫 메시지 맨 위에 경고로 붙습니다. 게시물 DM 전송에 실패하면 다음 주간 배치에서 이어 보냅니다. 다른 글의 번역과 발송은 계속합니다. 원문·번역은 길어도 생략하지 않고 분할하며 전송된 부분의 위치도 저장합니다. `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_TIMEOUT_MS` 설정을 사용합니다.
 
 `/관리자 X확인`으로 즉시 확인하고 `/관리자 스케줄상태`에서 결과·보류 건수를 볼 수 있습니다. 야간 수동 확인도 알림 보류를 따릅니다. 설정이 없으면 비활성입니다.
 
@@ -136,6 +136,8 @@ npm run check:x-profile -- --translate
 이전 설계의 수집 범위·인수 조건은 [X 감시 설계서](documents/x-profile-monitor-design.md)에 남아 있습니다.
 
 #### 채용공고 감시 대상
+
+회사를 추가하려면 `src/features/job-monitor/company-job-sources.ts`에 수집 함수를 쓰고 `COMPANY_JOB_SOURCES`에 항목을 하나 추가합니다.
 
 | 회사 | 공식 채용 사이트 |
 | --- | --- |
@@ -162,6 +164,8 @@ npm run check:x-profile -- --translate
 운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `admin-conversation-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
 
 ### 관리자 명령어
+
+앞에 `/`나 `!`를 붙인 메시지만 명령으로 처리합니다. "데이터 분석 도와줘"처럼 명령어 이름으로 시작해도 접두사가 없으면 Claude가 답합니다.
 
 | 명령어 | 설명 |
 | --- | --- |
@@ -227,7 +231,7 @@ npm run check:x-profile -- --translate
 메시지 처리 순서:
 
 1. 봇이 보낸 메시지는 무시합니다.
-2. 관리자 DM 명령어를 먼저 처리합니다.
+2. `/`나 `!`로 시작하는 관리자 DM 명령어를 먼저 처리합니다.
 3. prefix 명령어 중 등록된 관리자 제어 명령어를 처리합니다.
 4. 관리자 DM의 prefix 없는 메시지는 Claude 자연어 답변 경로로 처리합니다.
 5. 그 외 일반 메시지는 처리하지 않습니다. 단, 일반 사용자가 관리자 명령어를 시도하면 권한 없음 응답을 받을 수 있습니다.
@@ -264,9 +268,12 @@ AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anth
 | `src/core/admin-middleware.ts` | 관리자 DM 명령어 처리 |
 | `src/core/natural-language-router.ts` | 관리자 DM 자연어 답변 경로 |
 | `src/core/admin-conversation-context-store.ts` | 관리자 DM 대화·알림 기억 영속 저장소 |
+| `src/core/ai/ai-types.ts` | Claude 호출 옵션과 도구 타입 |
 | `src/core/ai/index.ts` | 봇 전체가 함께 쓰는 Claude 클라이언트(`aiService`) |
 | `src/core/ai/providers/claude-provider.ts` | Claude Messages API 공급자와 클라이언트 도구 호출 루프 |
-| `src/core/scheduler/private-scheduler.ts` | 아침 브리핑/내일 날씨/채용공고/GitHub Actions 감시와 선택적 X 감시 스케줄러 |
+| `src/core/scheduler/schedule-definitions.ts` | 모든 스케줄의 이름, 시각, 활성 조건, 실행 함수를 담은 유일한 정의 |
+| `src/core/scheduler/private-scheduler.ts` | 1분마다 실행할 스케줄을 골라 돌리고 알림 큐를 발송 |
+| `src/core/scheduler/schedule-runner.ts` | 스케줄 하나의 실행, 중복 실행 방지, 실행 원장 기록 |
 | `src/utils/schedule-run-store.ts` | 스케줄 실행 결과 영속 저장소 |
 | `src/utils/notification-batch.ts` | 알림 제출(큐 등록)과 1분 단위 스케줄 묶음 실행 |
 | `src/utils/notification-queue-store.ts` | 알림 큐 영속 저장소(재시도·한도) |
@@ -274,6 +281,7 @@ AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anth
 | `src/utils/quiet-hours.ts` | 야간 홀드 시간(23:00~06:00 KST) 판단 |
 | `src/utils/server-health.ts` | 브리핑용 서버 디스크·메모리 상태 수집 |
 | `src/features/job-monitor/company-job-sources.ts` | 공식 채용 사이트 목록과 회사별 공고 수집기 |
+| `src/features/job-monitor/job-posting-notifier.ts` | 신규 채용공고 알림 등록 |
 | `src/features/job-monitor/job-monitor-service.ts` | 신규 공고 비교와 기준선/알림 이력 처리 |
 | `src/utils/job-monitor-store.ts` | 회사별 확인 완료 공고 ID 영속 저장소 |
 | `src/features/github-actions-monitor/github-actions-source.ts` | GitHub Actions 감시 설정, API 조회, 응답 파싱, 속도 제한 판단 |
@@ -281,12 +289,13 @@ AI 공급자는 Claude 하나입니다. 로컬 불릿 편집기의 공식 `@anth
 | `src/features/github-actions-monitor/github-actions-message.ts` | GitHub Actions 알림 DM 메시지 생성 |
 | `src/utils/github-actions-monitor-store.ts` | 워크플로별 확인 완료 실행 키 영속 저장소 |
 | `src/features/github-trending/github-trending-source.ts` | GitHub 트렌딩 페이지 파싱과 기여 가능 여부 판단 |
-| `src/features/github-trending/github-trending-service.ts` | 깃 트렌드 수집·요약·DM 전송 |
+| `src/features/github-trending/github-trending-service.ts` | 깃 트렌드 수집·요약·알림 등록 |
 | `src/features/github-trending/github-trending-summary.ts` | 저장소 설명 Claude 한국어 요약 |
 | `src/features/github-trending/github-trending-message.ts` | 깃 트렌드 DM 메시지 생성과 분할 |
 | `src/features/gmail/gmail-source.ts` | Gmail 접속 설정, IMAP 검색·본문 읽기, 미리보기 추출 |
 | `src/core/ai/admin-ai-tools.ts` | 관리자 Claude가 쓸 수 있는 toolset 등록소 |
 | `src/features/gmail/gmail-ai-tools.ts` | 관리자 Claude용 읽기 전용 Gmail 검색·읽기 toolset |
+| `src/features/tools/weather-notifier.ts` | 아침 브리핑과 내일 날씨 알림 등록 |
 | `src/features/tools/weather-notification-message.ts` | 날씨 스케줄러 DM 메시지 생성 |
 | `scripts/generate-registry.ts` | prefix 명령어 레지스트리 자동 생성 |
 | `scripts/render-production-env.cjs` | 배포 시 GitHub Secrets·Variables로 운영 `.env` 생성 |
@@ -322,7 +331,23 @@ npm run type-check
 npm run build
 ```
 
-명령어 레지스트리 재생성:
+전체 검증(타입 체크, 테스트, 빌드):
+
+```bash
+npm run verify
+```
+
+`git push` 전에는 Husky 훅이, PR에서는 GitHub 호스팅 러너가 `npm run verify`를 실행합니다. 공개 저장소이므로 PR 코드는 운영 서버의 러너에서 돌리지 않습니다.
+
+로컬 실행(`src/` 변경 시 재시작):
+
+```bash
+npm run dev
+```
+
+로컬 `.env`의 토큰이 운영과 같으면 봇이 중복 로그인되므로 주의합니다.
+
+명령어 레지스트리 재생성(테스트, 타입 체크, 빌드, 실행 전에 자동으로 돕니다):
 
 ```bash
 npm run gen:registry
