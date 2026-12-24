@@ -12,8 +12,11 @@
     "dev": "nodemon",
     "build": "esbuild src/index.ts scripts/check-x-profile.ts --bundle --platform=node --minify --outdir=dist --entry-names=[name] --packages=external",
     "start:prod": "node dist/index.js",
+    "pretype-check": "npm run gen:registry",
     "type-check": "tsc --noEmit",
+    "pretest": "npm run gen:registry",
     "test": "jest",
+    "verify": "npm run type-check && npm test && npm run build",
     "prepare": "husky",
     "check:x-profile": "ts-node scripts/check-x-profile.ts"
   },

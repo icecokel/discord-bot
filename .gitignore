@@ -5,19 +5,10 @@ logs/
 .DS_Store
 src/core/registry.ts
 
-src/data/user_preferences.json
-src/data/user-preferences.json
-src/data/daily_history.json
-src/data/daily-history.json
-
 .local/
 .playwright-mcp/
 output/playwright/
-src/data/x-profile-history.json
-src/data/x-profile-history.json.corrupt-*
-src/data/github-actions-monitor-history.json
-src/data/github-actions-monitor-history.json.corrupt-*
-src/data/admin-conversation-history.json
-src/data/admin-conversation-history.json.corrupt-*
-src/data/notification-queue.json
-src/data/notification-queue.json.corrupt-*
+
+# 봇이 개발 모드에서 쓰는 상태 파일. 저장소에 두는 데이터는 kma-data.json뿐이다.
+src/data/*
+!src/data/kma-data.json
