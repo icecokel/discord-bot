@@ -1,5 +1,7 @@
 # Dependency and JSON Storage Reliability Design
 
+> Historical document. The bot has changed since: `readJson` now keeps the malformed file, saves a `*.corrupt-*` copy and throws instead of returning the default value, and the user-preferences and GeekNews stores were removed. See `README.md` for current behavior.
+
 ## Goal
 
 Remove the reported production dependency vulnerabilities and prevent a process interruption or malformed JSON file from silently losing persisted bot data.

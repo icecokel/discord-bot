@@ -4,7 +4,7 @@
 
 This plan is historical. It originally described adding Hermes CLI as the AI provider while using Codex OAuth on the icenux server. The current implementation has moved past that design.
 
-Current default is Claude API; see `documents/claude-api-provider.md`. The Codex implementation below is retained as a historical reference. `!클로드`, `!코덱스`, and `!헤르메스` now control Claude.
+Both providers were later removed. Since 2026-12-29 the bot uses Claude only to translate X posts; the admin DM chat and the `!클로드`, `!코덱스`, and `!헤르메스` commands no longer exist. The Codex implementation below is retained as a historical reference.
 
 Implementation before the Claude migration:
 
@@ -23,7 +23,6 @@ Use these documents for current behavior:
 
 - `README.md`
 - `documents/claude-api-provider.md`
-- `documents/natural-language-ai-concept.md`
 - `documents/ai-guidelines.md`
 - `documents/mac-mini-deployment.md`
 
@@ -64,11 +63,11 @@ ssh icenux-external 'test -f "${CODEX_HOME:-$HOME/.codex}/auth.json" && echo "co
 ssh icenux-external 'export PATH="$HOME/.local/npm-global/bin:$HOME/.local/bin:$PATH"; pm2 status discord-bot --no-color'
 ```
 
-Current Mac mini deployment and verification steps are in `documents/mac-mini-deployment.md`.
+Current OCI deployment and verification steps are in `documents/mac-mini-deployment.md`.
 
 ## Legacy Notes
 
-The original Hermes work introduced useful boundaries that still apply:
+The original Hermes work introduced these boundaries for the admin AI, which has since been removed:
 
 - The bot owns Discord input validation and final response delivery.
 - AI providers do not receive Discord write, delete, or channel-management tools.

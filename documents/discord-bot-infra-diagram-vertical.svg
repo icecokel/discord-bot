@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1320" viewBox="0 0 900 1320">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1290" viewBox="0 0 900 1290">
   <defs>
     <style>
       .bg { fill: #f7f8fb; }
@@ -11,115 +11,109 @@
       .pipeline { fill: #eaf2ff; stroke: #78a9ff; stroke-width: 1.5; }
       .server { fill: #ecfdf5; stroke: #4ac180; stroke-width: 1.5; }
       .box { fill: #ffffff; stroke: #b8c2d2; stroke-width: 1.4; }
-      .codex { fill: #f3e8ff; stroke: #9b6cf3; stroke-width: 1.5; }
+      .ai { fill: #f3e8ff; stroke: #9b6cf3; stroke-width: 1.5; }
       .ext { fill: #fff7ed; stroke: #f59e0b; stroke-width: 1.5; }
+      .discord { fill: #eef0ff; stroke: #5865f2; stroke-width: 1.5; }
       .note { fill: #fff8db; stroke: #f4c542; stroke-width: 1.4; }
       .arrow { stroke: #56657a; stroke-width: 2.4; fill: none; }
       .purple { stroke: #7e3ff2; stroke-width: 2.5; fill: none; }
       .orange { stroke: #d97706; stroke-width: 2.3; fill: none; stroke-dasharray: 8 6; }
-      .green { stroke: #159957; stroke-width: 2.3; fill: none; }
       .shadow { filter: drop-shadow(0 6px 14px rgba(23, 32, 51, 0.08)); }
     </style>
-    <marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+    <marker id="a" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M2,2 L10,6 L2,10 Z" fill="#56657a"/>
     </marker>
-    <marker id="p" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+    <marker id="p" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M2,2 L10,6 L2,10 Z" fill="#7e3ff2"/>
     </marker>
-    <marker id="o" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+    <marker id="o" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M2,2 L10,6 L2,10 Z" fill="#d97706"/>
     </marker>
   </defs>
 
-  <rect class="bg" width="900" height="1320"/>
+  <rect class="bg" width="900" height="1290"/>
 
   <text x="48" y="58" class="title">Discord Bot 운영 인프라</text>
-  <text x="48" y="86" class="sub">GitHub Actions 배포 + PM2 런타임 + Codex app-server 연결 구조</text>
+  <text x="48" y="86" class="sub">GitHub Actions 배포 · OCI systemd 런타임 · 스케줄 알림</text>
 
-  <rect x="40" y="116" width="820" height="330" rx="20" class="pipeline shadow"/>
+  <!-- 1. 배포 -->
+  <rect x="40" y="116" width="820" height="390" rx="20" class="pipeline shadow"/>
   <text x="70" y="154" class="section">1. 배포 파이프라인</text>
 
-  <rect x="105" y="184" width="690" height="54" rx="12" class="box"/>
-  <text x="132" y="207" class="h">GitHub main push</text>
-  <text x="132" y="226" class="t">main 브랜치에 커밋/푸시</text>
+  <rect x="105" y="176" width="690" height="54" rx="12" class="box"/>
+  <text x="132" y="199" class="h">GitHub main push</text>
+  <text x="132" y="218" class="t">push 전에 로컬 훅이 타입 검사 · 테스트 · 빌드를 실행</text>
 
-  <path d="M450 238 V266" class="arrow" marker-end="url(#a)"/>
-  <rect x="105" y="266" width="690" height="54" rx="12" class="box"/>
-  <text x="132" y="289" class="h">GitHub Actions: Deploy to icenux</text>
-  <text x="132" y="308" class="t">self-hosted runner가 icenux 서버에서 실행</text>
+  <path d="M450 230 V258" class="arrow" marker-end="url(#a)"/>
+  <rect x="105" y="258" width="690" height="54" rx="12" class="box"/>
+  <text x="132" y="281" class="h">GitHub Actions: Deploy to OCI</text>
+  <text x="132" y="300" class="t">OCI의 self-hosted runner(discord-bot-oci)가 테스트 · 타입 검사 · 빌드</text>
 
-  <path d="M450 320 V348" class="arrow" marker-end="url(#a)"/>
-  <rect x="105" y="348" width="690" height="54" rx="12" class="box"/>
-  <text x="132" y="371" class="h">test / type-check / build</text>
-  <text x="132" y="390" class="t">dist/index.js 번들 생성</text>
+  <path d="M450 312 V340" class="arrow" marker-end="url(#a)"/>
+  <rect x="105" y="340" width="690" height="54" rx="12" class="box"/>
+  <text x="132" y="363" class="h">운영 .env 생성</text>
+  <text x="132" y="382" class="t">GitHub Secrets · Variables로 매번 새로 만듦</text>
 
-  <path d="M450 402 V430" class="arrow" marker-end="url(#a)"/>
-  <rect x="105" y="430" width="690" height="0" rx="12" class="box"/>
-  <text x="106" y="430" class="small"></text>
+  <path d="M450 394 V422" class="arrow" marker-end="url(#a)"/>
+  <rect x="105" y="422" width="690" height="54" rx="12" class="box"/>
+  <text x="132" y="445" class="h">scripts/deploy-oci.sh</text>
+  <text x="132" y="464" class="t">번들 · 의존성 · .env 교체 → 재시작 → Discord 로그인 확인 (실패하면 이전 버전으로 복구)</text>
 
-  <rect x="105" y="408" width="690" height="54" rx="12" class="box"/>
-  <text x="132" y="431" class="h">운영 디렉터리 배포 + PM2 재시작</text>
-  <text x="132" y="450" class="t">~/projects/discord-bot 로 산출물 복사, discord-bot restart</text>
+  <path d="M450 506 V536" class="arrow" marker-end="url(#a)"/>
 
-  <rect x="40" y="486" width="820" height="610" rx="20" class="server shadow"/>
-  <text x="70" y="524" class="section">2. icenux 서버 런타임</text>
-  <text x="70" y="548" class="small">운영 실행 디렉터리: /home/icenux/projects/discord-bot</text>
+  <!-- 2. 런타임 -->
+  <rect x="40" y="536" width="820" height="536" rx="20" class="server shadow"/>
+  <text x="70" y="574" class="section">2. OCI 서버 런타임</text>
+  <text x="70" y="598" class="small">systemd discord-bot.service · Node.js + discord.js · /srv/discord-bot/dist/index.js</text>
 
-  <rect x="80" y="582" width="740" height="455" rx="18" class="box shadow"/>
-  <text x="112" y="618" class="h">PM2 process: discord-bot</text>
-  <text x="112" y="640" class="t">Node.js + discord.js + bundled dist/index.js</text>
+  <rect x="80" y="620" width="360" height="70" rx="12" class="box"/>
+  <text x="105" y="648" class="h">스케줄러</text>
+  <text x="105" y="670" class="t">1분마다 실행할 작업을 골라 시작</text>
 
-  <rect x="120" y="680" width="270" height="76" rx="12" class="box"/>
-  <text x="145" y="708" class="h">Discord Gateway</text>
-  <text x="145" y="730" class="t">DM / 서버 메시지 수신</text>
+  <path d="M260 690 V722" class="arrow" marker-end="url(#a)"/>
+  <rect x="80" y="722" width="360" height="116" rx="12" class="box"/>
+  <text x="105" y="750" class="h">스케줄 작업</text>
+  <text x="105" y="773" class="t">아침 브리핑 · 내일 날씨 · 채용공고</text>
+  <text x="105" y="794" class="t">깃 트렌드 · GitHub Actions 감시</text>
+  <text x="105" y="815" class="t">X 업데이트 (Chromium 샌드박스)</text>
 
-  <rect x="510" y="680" width="270" height="76" rx="12" class="box"/>
-  <text x="535" y="708" class="h">스케줄러</text>
-  <text x="535" y="730" class="t">날씨 DM · 긱뉴스 DM</text>
+  <path d="M260 838 V870" class="arrow" marker-end="url(#a)"/>
+  <rect x="80" y="870" width="360" height="70" rx="12" class="box"/>
+  <text x="105" y="898" class="h">알림 큐</text>
+  <text x="105" y="920" class="t">23:00~06:00에는 보관, 실패하면 재시도</text>
 
-  <path d="M255 756 V792" class="arrow" marker-end="url(#a)"/>
-  <rect x="120" y="792" width="270" height="76" rx="12" class="box"/>
-  <text x="145" y="820" class="h">관리자 처리</text>
-  <text x="145" y="842" class="t">ADMIN_ID 확인, 명령어/자연어 DM</text>
+  <path d="M260 940 V972" class="arrow" marker-end="url(#a)"/>
+  <rect x="80" y="972" width="360" height="70" rx="12" class="box"/>
+  <text x="105" y="1000" class="h">발송기</text>
+  <text x="105" y="1022" class="t">같은 시각의 알림을 한 DM으로 묶음</text>
 
-  <path d="M255 868 V904" class="arrow" marker-end="url(#a)"/>
-  <rect x="120" y="904" width="270" height="76" rx="12" class="box"/>
-  <text x="145" y="932" class="h">aiService</text>
-  <text x="145" y="954" class="t">AI_PROVIDER=codex</text>
+  <rect x="510" y="620" width="300" height="70" rx="12" class="box"/>
+  <text x="535" y="648" class="h">관리자 명령</text>
+  <text x="535" y="670" class="t">/관리자 스케줄상태 (ADMIN_ID 확인)</text>
 
-  <path d="M390 942 H510" class="purple" marker-end="url(#p)"/>
-  <rect x="510" y="904" width="270" height="76" rx="12" class="codex"/>
-  <text x="535" y="932" class="h">CodexProvider</text>
-  <text x="535" y="954" class="t">thread key 유지, turn 요청</text>
+  <path d="M440 762 H510" class="orange" marker-end="url(#o)"/>
+  <rect x="510" y="722" width="300" height="94" rx="12" class="ext"/>
+  <text x="535" y="750" class="h">외부 데이터</text>
+  <text x="535" y="773" class="t">기상청 단기예보 · 회사 채용 사이트</text>
+  <text x="535" y="794" class="t">GitHub API · 트렌딩 페이지 · x.com</text>
 
-  <path d="M645 756 V904" class="purple" marker-end="url(#p)"/>
+  <path d="M440 822 H475 V905 H510" class="purple" marker-end="url(#p)"/>
+  <rect x="510" y="870" width="300" height="70" rx="12" class="ai"/>
+  <text x="535" y="898" class="h">Claude API</text>
+  <text x="535" y="920" class="t">X 새 글 한국어 번역에만 사용</text>
 
-  <rect x="40" y="1136" width="820" height="128" rx="20" class="codex shadow"/>
-  <text x="70" y="1174" class="section">3. Codex 연결 방식</text>
+  <rect x="510" y="972" width="300" height="70" rx="12" class="box"/>
+  <text x="535" y="1000" class="h">상태 파일 dist/data/</text>
+  <text x="535" y="1022" class="t">실행 결과 · 확인 이력 · 알림 큐 (배포해도 유지)</text>
 
-  <rect x="85" y="1198" width="215" height="48" rx="11" class="box"/>
-  <text x="108" y="1228" class="h">codex app-server</text>
+  <!-- 3. Discord -->
+  <path d="M260 1042 V1110" class="arrow" marker-end="url(#a)"/>
+  <path d="M836 1110 V655 H810" class="arrow" marker-end="url(#a)"/>
+  <rect x="40" y="1110" width="820" height="76" rx="16" class="discord shadow"/>
+  <text x="70" y="1142" class="h">Discord 관리자 DM</text>
+  <text x="70" y="1165" class="t">알림을 받고 /관리자 스케줄상태를 입력하는 곳. 그 외 메시지에는 답하지 않음</text>
 
-  <path d="M300 1222 H350" class="purple" marker-end="url(#p)"/>
-  <rect x="350" y="1198" width="220" height="48" rx="11" class="box"/>
-  <text x="374" y="1228" class="h">stdio JSON-RPC</text>
-
-  <path d="M570 1222 H620" class="purple" marker-end="url(#p)"/>
-  <rect x="620" y="1198" width="195" height="48" rx="11" class="box"/>
-  <text x="644" y="1218" class="h">thread/start</text>
-  <text x="644" y="1238" class="h">turn/start</text>
-
-  <path d="M645 980 C645 1070, 192 1110, 192 1198" class="purple" marker-end="url(#p)"/>
-
-  <rect x="430" y="792" width="350" height="76" rx="12" class="ext"/>
-  <text x="455" y="820" class="h">외부 데이터</text>
-  <text x="455" y="842" class="t">기상청 API · news.hada.io · 기사 원문</text>
-
-  <path d="M645 756 V792" class="orange" marker-end="url(#o)"/>
-
-  <rect x="40" y="1282" width="820" height="26" rx="10" class="note"/>
-  <text x="64" y="1300" class="small">핵심: Discord 권한은 discord-bot만 보유. Codex는 봇 내부 작업 에이전트이며 HTTP API 직접 호출 구조가 아니다.</text>
-
-  <text x="92" y="1070" class="small">배포 산출물: package.json, package-lock.json, ecosystem.config.cjs, dist/index.js</text>
-  <text x="92" y="1090" class="small">운영 Codex sandbox: read-only / approval: never / CODEX_WORKDIR=/home/icenux/projects/discord-bot</text>
+  <rect x="40" y="1212" width="820" height="50" rx="12" class="note"/>
+  <text x="64" y="1233" class="small">X 알림은 번역과 발송 위치를 기록하려고 자체 대기열을 쓰며, 알림 큐를 거치지 않고 발송기로 바로 보낸다.</text>
+  <text x="64" y="1252" class="small">main에 push하면 곧 운영 배포다. PR은 GitHub 호스팅 러너에서만 검증한다.</text>
 </svg>

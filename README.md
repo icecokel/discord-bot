@@ -23,7 +23,8 @@ Claude API 연동 기준은 [Claude provider 문서](documents/claude-api-provid
 - 깃 트렌드: 매일 10:00 KST에 GitHub 트렌딩 Top 10을 기여 가능 여부와 저장소 설명으로 보냅니다. 아래 [깃 트렌드](#깃-트렌드)를 참고하세요.
 - 내일 날씨: 매일 22:30 KST에 `ADMIN_ID` 운영자에게 내일 날씨를 보냅니다.
 - 채용공고: 매일 07:00, 13:00, 19:00 KST에 공식 채용 사이트를 확인하고 새 공고만 `ADMIN_ID` 관리자 DM으로 보냅니다.
-- GitHub Actions 감시: 10분마다 VSCoke 저장소의 운영 smoke·API 배포 워크플로를 확인하고 새 실패를 `ADMIN_ID` 관리자 DM으로 바로 보냅니다. 아래 [GitHub Actions 실패 감시](#github-actions-실패-감시)를 참고하세요.
+- GitHub Actions 감시: 10분마다 VSCoke 저장소의 운영 smoke·API 배포 워크플로를 확인하고 새 실패를 `ADMIN_ID` 관리자 DM으로 보냅니다(야간에는 06:00에 모아 보냅니다). 아래 [GitHub Actions 실패 감시](#github-actions-실패-감시)를 참고하세요.
+- X 업데이트: 20분마다 X 새 글을 확인해 원문과 한국어 번역을 보냅니다. `X_MONITOR_ENABLED=true`일 때만 동작합니다. 아래 [X 업데이트 감시](#x-업데이트-감시)를 참고하세요.
 
 #### 알림 큐와 야간 홀드
 
@@ -120,7 +121,7 @@ npm run check:x-profile -- --translate
 
 `--translate`는 직전에 수집한 원문을 실제 Claude API로 번역해 `.local/x-bilingual-preview.json`에 원문·번역·발송 메시지를 저장합니다. Discord로 보내지 않습니다. 배포 서버의 점검 명령은 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-전환)를 참고하세요.
 
-첫 검사는 네트워크 없이 Chromium에서 DOM 추출 규칙을 확인합니다. `--live`는 실제 X 수집 결과와 전체 본문을 `.local/x-profile-preview.json`에 저장하며 알림 이력 저장·Discord 전송은 하지 않습니다. 최초 수집은 정상적으로 읽힌 최근 목록을 기준선으로 사용하고, 접힌 글은 상세 페이지에서 원문을 읽습니다. 후속 수집은 기존 체크포인트 연결 여부를 계속 검증합니다. 창 모드가 기본값이며, `X_MONITOR_HEADLESS=true`는 해당 환경에서 실제 수집 성공을 확인한 경우에만 사용합니다. OCI 배포 워크플로는 운영 앱의 `.local/ms-playwright`에 Chromium을 설치합니다. OCI에서 Xvfb로 실행하는 점검 명령은 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-전환)를 참고하세요.
+첫 검사는 네트워크 없이 Chromium에서 DOM 추출 규칙을 확인합니다. `--live`는 실제 X 수집 결과와 전체 본문을 `.local/x-profile-preview.json`에 저장하며 알림 이력 저장·Discord 전송은 하지 않습니다. 발송 이력이 없는 첫 수집은 화면에 보이는 최근 목록만 읽고, 그다음부터는 마지막으로 보낸 글까지 이어지는지 확인합니다. 접힌 글은 상세 페이지에서 원문을 읽습니다. 창 모드가 기본값이며, `X_MONITOR_HEADLESS=true`는 해당 환경에서 실제 수집 성공을 확인한 경우에만 사용합니다. OCI 배포 워크플로는 운영 앱의 `.local/ms-playwright`에 Chromium을 설치합니다. OCI에서 Xvfb로 실행하는 점검 명령은 [운영 서버 가이드](documents/mac-mini-deployment.md#운영-전환)를 참고하세요.
 
 로그인이 필요한 환경에서는 운영자가 Chromium에서 직접 로그인해 저장한 상태를 실행 디렉터리의 `.local/x-auth-state.json`에 둡니다. 파일은 `chmod 600`으로 보호하고 Git·로그·배포 아티팩트에 포함하지 않습니다. 로그인 만료·CAPTCHA·접근 차단은 실패로 기록하며 우회하지 않습니다. `.local/`과 운영 이력 `dist/data/x-profile-history.json`은 배포·재시작 시 보존합니다. 단일 봇 프로세스에서 동작하며, 전송 성공 직후 저장 전에 종료되면 같은 글이 다시 올 수 있습니다.
 
@@ -151,7 +152,7 @@ npm run check:x-profile -- --translate
 
 ### 상태 데이터
 
-운영 상태는 배포 번들 옆의 `dist/data/`에 저장합니다. 현재 `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
+운영 상태는 배포 번들 옆의 `dist/data/`에, 개발 모드에서는 `src/data/`에 저장합니다(Git 제외). 현재 `job-monitor-history.json`, `schedule-run-history.json`, `x-profile-history.json`, `github-actions-monitor-history.json`, `notification-queue.json`이 이 경로를 사용합니다. 저장할 때는 같은 디렉터리의 임시 파일을 만든 뒤 교체하므로 기존 파일이 부분적으로 덮어써지는 일을 피합니다. 파일이 없을 때만 기본값을 사용합니다. JSON이 손상되면 원본은 그대로 두고 `*.corrupt-<timestamp>-<pid>` 복구 사본을 만든 뒤 오류를 전파하므로, 빈 상태로 자동 덮어쓰지 않습니다.
 
 ### 관리자 명령어
 
@@ -172,6 +173,7 @@ npm run check:x-profile -- --translate
 - `!게임`
 - `!내정보`
 - `!클로드`, `/질문`
+- `스케줄상태`를 뺀 나머지 `/관리자` 명령(데이터, 서버상태, 디스크, 프로세스, 배포상태, 채용공고, X확인, 깃트렌드)
 - DM 자연어 답변(관리자, 일반 사용자)
 - Claude의 Gmail 조회
 
@@ -180,7 +182,7 @@ npm run check:x-profile -- --translate
 메시지 처리 순서:
 
 1. 봇이 보낸 메시지는 무시합니다.
-2. `/`나 `!`로 시작하는 관리자 DM 명령어를 처리합니다. 다른 사용자가 관리자 명령어를 시도하면 권한 없음으로 답합니다.
+2. `/`나 `!`로 시작하는 관리자 DM 명령어를 처리합니다. DM에서 다른 사용자가 관리자 명령어를 시도하면 권한 없음으로 답합니다.
 3. 그 외 메시지는 처리하지 않습니다.
 
 권한 기준:
@@ -207,8 +209,10 @@ AI는 X 새 글 번역에만 쓰며 공급자는 Claude 하나입니다. 공식 
 | --- | --- |
 | `src/index.ts` | Discord Client 진입점과 메시지 처리 순서 |
 | `src/core/admin-middleware.ts` | 관리자 DM 명령어 처리 |
+| `src/core/server-ready-notifier.ts` | 봇 시작 알림 DM |
+| `src/features/admin/commands/admin-schedule.ts` | `/관리자 스케줄상태` |
 | `src/core/ai/ai-types.ts` | Claude 호출 옵션 타입 |
-| `src/core/ai/index.ts` | 봇 전체가 함께 쓰는 Claude 클라이언트(`aiService`) |
+| `src/core/ai/index.ts` | X 번역이 쓰는 Claude 클라이언트(`aiService`) |
 | `src/core/ai/providers/claude-provider.ts` | Claude Messages API 호출과 오류 처리 |
 | `src/core/scheduler/schedule-definitions.ts` | 모든 스케줄의 이름, 시각, 활성 조건, 실행 함수를 담은 유일한 정의 |
 | `src/core/scheduler/private-scheduler.ts` | 1분마다 실행할 스케줄을 골라 돌리고 알림 큐를 발송 |
@@ -222,6 +226,7 @@ AI는 X 새 글 번역에만 쓰며 공급자는 Claude 하나입니다. 공식 
 | `src/features/job-monitor/company-job-sources.ts` | 공식 채용 사이트 목록과 회사별 공고 수집기 |
 | `src/features/job-monitor/job-posting-notifier.ts` | 신규 채용공고 알림 등록 |
 | `src/features/job-monitor/job-monitor-service.ts` | 신규 공고 비교와 기준선/알림 이력 처리 |
+| `src/features/job-monitor/tracked-job-roles.ts` | 공고 제목으로 감시 직군을 고르는 규칙 |
 | `src/utils/job-monitor-store.ts` | 회사별 확인 완료 공고 ID 영속 저장소 |
 | `src/features/github-actions-monitor/github-actions-source.ts` | GitHub Actions 감시 설정, API 조회, 응답 파싱, 속도 제한 판단 |
 | `src/features/github-actions-monitor/github-actions-monitor-service.ts` | 실패·복구 판단과 기준선/알림 이력 처리 |
@@ -230,9 +235,16 @@ AI는 X 새 글 번역에만 쓰며 공급자는 Claude 하나입니다. 공식 
 | `src/features/github-trending/github-trending-source.ts` | GitHub 트렌딩 페이지 파싱과 기여 가능 여부 판단 |
 | `src/features/github-trending/github-trending-service.ts` | 깃 트렌드 수집·알림 등록 |
 | `src/features/github-trending/github-trending-message.ts` | 깃 트렌드 DM 메시지 생성과 분할 |
+| `src/features/x-monitor/x-profile-source.ts` | Chromium으로 X 게시물 수집 |
+| `src/features/x-monitor/x-monitor-service.ts` | 새 글 판단, 번역, 대기 글 처리 |
 | `src/features/x-monitor/x-post-translation.ts` | X 게시물 Claude 한국어 번역 |
+| `src/features/x-monitor/x-monitor-notifier.ts` | X 알림 발송과 발송 이력 기록 |
+| `src/utils/x-monitor-store.ts` | X 대기 글과 발송 이력 영속 저장소 |
 | `src/features/tools/weather-notifier.ts` | 아침 브리핑과 내일 날씨 알림 등록 |
 | `src/features/tools/weather-notification-message.ts` | 날씨 스케줄러 DM 메시지 생성 |
+| `src/utils/kma-helper.ts` | 기상청 단기예보 조회 |
+| `scripts/check-x-profile.ts` | X 수집·번역 점검 도구(DM을 보내지 않음) |
+| `scripts/deploy-oci.sh` | 운영 서버 배포, 재시작 확인, 실패 시 복구 |
 | `scripts/render-production-env.cjs` | 배포 시 GitHub Secrets·Variables로 운영 `.env` 생성 |
 | `scripts/push-env-to-github.cjs` | 기존 `.env`를 GitHub Secrets·Variables로 옮기는 도구 |
 
@@ -301,5 +313,10 @@ Dependabot이 매주 루트 npm 의존성을 확인해 업데이트 PR을 만듭
 - `documents/claude-api-provider.md`: Claude API 연동과 오류 처리 기준
 - `documents/ai-guidelines.md`: AI 사용 지침
 - `documents/mac-mini-deployment.md`: Mac에서 OCI로의 전환과 운영 서버 가이드
-- `documents/discord-bot-infra-diagram-vertical.svg`: 이전 icenux 배포·런타임 구조 다이어그램
-- `docs/superpowers/plans/2026-06-03-hermes-codex-oauth-integration.md`: 과거 Hermes·Codex 통합 계획(두 공급자 모두 제거됨)
+- `documents/discord-bot-infra-diagram-vertical.svg`: 배포와 런타임 구조 다이어그램
+
+아래는 당시 기록이라 현재 동작과 다를 수 있습니다.
+
+- `documents/x-profile-monitor-design.md`: X 감시 설계서(2026-09)
+- `docs/superpowers/plans/2026-06-03-hermes-codex-oauth-integration.md`: Hermes·Codex 통합 계획(두 공급자 모두 제거됨)
+- `docs/superpowers/specs/2026-07-11-dependency-and-json-storage-reliability-design.md`와 같은 이름의 `plans/` 문서: 의존성·JSON 저장 안정성 설계와 계획

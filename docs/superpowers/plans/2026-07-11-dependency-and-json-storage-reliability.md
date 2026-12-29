@@ -1,5 +1,7 @@
 # Dependency and JSON Storage Reliability Implementation Plan
 
+> Historical document. The bot has changed since: `readJson` now keeps the malformed file, saves a `*.corrupt-*` copy and throws instead of returning the default value, and the user-preferences and GeekNews stores were removed. See `README.md` for current behavior.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Remove production dependency advisories and make persisted JSON writes recoverable after malformed input or interrupted writes.
