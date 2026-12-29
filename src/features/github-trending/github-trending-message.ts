@@ -5,7 +5,6 @@ const SAFE_MESSAGE_LIMIT = 1_900;
 const MAX_DESCRIPTION_LENGTH = 160;
 
 export interface TrendingRepoView extends TrendingRepo {
-  summary?: string;
   contribution: ContributionStatus;
 }
 
@@ -24,7 +23,7 @@ export const formatContribution = (status: ContributionStatus): string => {
 };
 
 const describe = (repo: TrendingRepoView): string => {
-  const text = repo.summary || repo.description || "설명 없음";
+  const text = repo.description || "설명 없음";
   return escapeMarkdown(text.length > MAX_DESCRIPTION_LENGTH ? `${text.slice(0, MAX_DESCRIPTION_LENGTH)}…` : text);
 };
 

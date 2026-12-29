@@ -148,26 +148,3 @@ test("an empty minute does not fetch a user or send a message", async () => {
   await runNotificationBatch(client, []);
   expect(client.users.fetch).not.toHaveBeenCalled();
 });
-
-describe("conversation memory of delivered notifications", () => {
-  const store = require("../src/core/admin-conversation-context-store");
-  beforeEach(() => store.resetAdminConversationCacheForTest());
-
-  test("records what was actually delivered, including embed text, keyed by the DM channel", async () => {
-    const userSend = jest.fn().mockResolvedValue({ id: "m1", channelId: "dm-1" });
-    const memoryClient = { users: { fetch: jest.fn().mockResolvedValue({ send: userSend }) } };
-    await sendNotifications(memoryClient, "owner", [
-      { content: "🌤️ 서울 맑음" },
-      { content: "💼 새 채용공고 1건" },
-    ]);
-    const entries = store.getAdminConversationEntries("owner", "dm-1");
-    expect(entries.map((entry) => entry.content)).toEqual(["🌤️ 서울 맑음\n\n💼 새 채용공고 1건"]);
-  });
-
-  test("records nothing until the DM is actually delivered", async () => {
-    const memoryClient = { users: { fetch: jest.fn().mockResolvedValue({ send: jest.fn().mockRejectedValue(new Error("closed")) }) } };
-    await sendNotifications(memoryClient, "owner", [{ content: "알림" }]);
-    expect(store.getAdminConversationEntries("owner", "dm-1")).toEqual([]);
-    expect(queued()).toHaveLength(1);
-  });
-});

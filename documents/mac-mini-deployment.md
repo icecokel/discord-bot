@@ -54,7 +54,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
 - **서버의 `.env`를 직접 고치지 않는다.** 다음 배포에서 GitHub 값으로 덮어쓴다. GitHub에 없는 키는 운영 `.env`에서 사라진다.
 - 값을 바꾸면 배포를 다시 실행해야 반영된다(`main` push 또는 Actions에서 `Deploy to OCI` 재실행).
 - 비밀값(토큰, API 키, 비밀번호, 이메일 주소, ID)은 **Secret**, 켜고 끄는 값·모델·지역·엔드포인트 같은 설정은 **Variable**에 둔다. 같은 이름을 양쪽에 두면 배포가 실패한다.
-- **Variable은 전부 자동으로 들어가지만, Secret은 [워크플로](../.github/workflows/main.yml)에 이름을 하나씩 적은 것만 들어간다.** 새 Secret을 추가하면 워크플로의 `BOT_SECRETS_JSON` 목록에 한 줄을 더한다. 모든 Secret을 통째로 넘기는 `toJSON(secrets)`는 self-hosted 러너에서 유출 패턴으로 보여 GitHub이 실행을 승인 대기로 묶는다(웹에서만 승인 가능). 목록에 있지만 설정하지 않은 Secret(`GH_TOKEN`, `GMAIL_*` 등)은 건너뛴다.
+- **Variable은 전부 자동으로 들어가지만, Secret은 [워크플로](../.github/workflows/main.yml)에 이름을 하나씩 적은 것만 들어간다.** 새 Secret을 추가하면 워크플로의 `BOT_SECRETS_JSON` 목록에 한 줄을 더한다. 모든 Secret을 통째로 넘기는 `toJSON(secrets)`는 self-hosted 러너에서 유출 패턴으로 보여 GitHub이 실행을 승인 대기로 묶는다(웹에서만 승인 가능). 목록에 있지만 설정하지 않은 Secret(`GH_TOKEN` 등)은 건너뛴다.
 - GitHub은 `GITHUB_`로 시작하는 이름을 막으므로 `GH_`로 저장한다. `GH_TOKEN`은 `.env`의 `GITHUB_TOKEN`, `GH_ACTIONS_MONITOR_REPO`는 `GITHUB_ACTIONS_MONITOR_REPO`가 된다.
 - `DISCORD_BOT_TOKEN`과 `ADMIN_ID`가 없으면 서버를 건드리지 않고 배포가 실패한다. GitHub에 봇 설정이 하나도 없으면 서버의 기존 `.env`를 그대로 쓴다(전환 전 상태).
 - 배포 로그에는 키 이름만 나오고 값은 나오지 않는다.
@@ -89,8 +89,6 @@ VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다.
 모든 알림은 `dist/data/notification-queue.json` 알림 큐에 쌓이고 발송기가 1분마다 DM으로 보낸다. 큐는 23:00~06:00 KST에 홀드됐다가 06:00에 발송되며, 시간대는 `NOTIFICATION_QUIET_HOURS`(기본 `23-6`, `off`로 끔)로 바꾼다. 큐 파일은 배포·재시작 중에도 보존해야 한다. 대기·재시도 상태는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 확인한다.
 
 깃 트렌드는 별도 설정 없이 매일 10:00에 발송되며, 끄려면 `GITHUB_TRENDING_ENABLED=false`를 둔다. 기여 여부 확인이 GitHub API 속도 제한에 걸리면 `GITHUB_TOKEN`을 설정한다.
-
-`GMAIL_ADDRESS`와 `GMAIL_APP_PASSWORD`(Google 앱 비밀번호)를 두면 관리자 DM의 Claude가 메일을 읽기 전용으로 조회한다. 끄려면 `GMAIL_AI_ENABLED=false`를 둔다. 새 메일을 먼저 알리는 기능은 없다. 자세한 동작은 [README](../README.md#claude의-gmail-조회)에 있다.
 
 ## 운영 전환
 

@@ -25,7 +25,7 @@ describe("server ready notifier", () => {
 
     expect(client.users.fetch).toHaveBeenCalledWith("admin-id");
     expect(client.send).toHaveBeenCalledWith(
-      "Claude 출근했습니다. 질문 받을 준비도 끝났습니다.",
+      "봇이 켜졌습니다. 알림을 시작합니다.",
     );
   });
 

@@ -83,7 +83,7 @@ export const handleAdminCommand = async (
 ): Promise<boolean> => {
   const content = message.content.trim();
 
-  // 접두사가 없는 문장은 "데이터 분석 도와줘"처럼 명령어 이름으로 시작해도 Claude가 답한다.
+  // 접두사가 없는 문장은 명령어 이름으로 시작해도 명령으로 보지 않는다.
   if (!content.startsWith("/") && !content.startsWith("!")) return false;
 
   const args = content.slice(1).split(/ +/);

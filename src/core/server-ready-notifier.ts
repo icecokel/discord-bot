@@ -1,7 +1,6 @@
 import { Client } from "discord.js";
 
-const READY_MESSAGE =
-  "Claude 출근했습니다. 질문 받을 준비도 끝났습니다.";
+const READY_MESSAGE = "봇이 켜졌습니다. 알림을 시작합니다.";
 
 export const notifyServerReady = async (
   client: Pick<Client, "user" | "users">,

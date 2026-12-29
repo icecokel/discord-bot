@@ -53,7 +53,7 @@ describe("admin middleware", () => {
     expect(handler).toHaveBeenCalledWith(message, ["10"]);
   });
 
-  test("leaves ordinary sentences that start with a command name to Claude", async () => {
+  test("ignores ordinary sentences that start with a command name", async () => {
     const {
       handleAdminCommand,
       registerAdminCommand,

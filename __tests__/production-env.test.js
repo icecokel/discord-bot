@@ -51,8 +51,7 @@ test("skips listed secrets that are not set (toJSON of an unset secret is an emp
 test("every secret uploaded by the migration script is listed in the deploy workflow", () => {
   const workflow = fs.readFileSync(path.resolve(__dirname, "../.github/workflows/main.yml"), "utf8");
   expect(workflow).not.toMatch(/toJSON\(secrets\)/);
-  for (const name of ["ADMIN_ID", "ANTHROPIC_API_KEY", "DISCORD_BOT_TOKEN", "GH_TOKEN", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD",
-    "WEATHER_SHORT_API_KRY"]) {
+  for (const name of ["ADMIN_ID", "ANTHROPIC_API_KEY", "DISCORD_BOT_TOKEN", "GH_TOKEN", "WEATHER_SHORT_API_KRY"]) {
     expect(workflow).toContain(`"${name}": \${{ toJSON(secrets.${name}) }}`);
   }
 });

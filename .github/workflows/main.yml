@@ -24,7 +24,6 @@ jobs:
         run: echo "/srv/discord-bot/.local/node/bin" >> "$GITHUB_PATH"
 
       - run: npm ci
-      - run: npm run gen:registry
       - run: npm test -- --runInBand
       - run: npm run type-check
       - run: npm run build
@@ -40,8 +39,6 @@ jobs:
             "ANTHROPIC_API_KEY": ${{ toJSON(secrets.ANTHROPIC_API_KEY) }},
             "DISCORD_BOT_TOKEN": ${{ toJSON(secrets.DISCORD_BOT_TOKEN) }},
             "GH_TOKEN": ${{ toJSON(secrets.GH_TOKEN) }},
-            "GMAIL_ADDRESS": ${{ toJSON(secrets.GMAIL_ADDRESS) }},
-            "GMAIL_APP_PASSWORD": ${{ toJSON(secrets.GMAIL_APP_PASSWORD) }},
             "WEATHER_SHORT_API_KRY": ${{ toJSON(secrets.WEATHER_SHORT_API_KRY) }}
             }
           BOT_VARS_JSON: ${{ toJSON(vars) }}

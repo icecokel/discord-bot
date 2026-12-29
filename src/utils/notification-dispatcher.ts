@@ -1,6 +1,5 @@
 import { MessageFlags } from "discord.js";
 import type { Client, Message } from "discord.js";
-import { appendAdminNotification } from "../core/admin-conversation-context-store";
 import {
   loadNotificationQueue,
   markNotificationsDelivered,
@@ -78,15 +77,6 @@ export const packItems = (items: Item[], header?: string): Pack[] => {
   return packs;
 };
 
-const remember = (ownerId: string, delivered: Message | undefined, pack: Pack): void => {
-  try {
-    if (delivered?.channelId) appendAdminNotification(ownerId, delivered.channelId, pack.content);
-  } catch {
-    // Conversation memory is best-effort and must never fail a delivered notification.
-    console.error("[NotificationDispatcher] 대화 기억에 알림 기록 실패");
-  }
-};
-
 const errorText = (error: unknown): string =>
   error instanceof Error && error.message ? error.message : String(error || "알 수 없는 오류");
 
@@ -139,7 +129,6 @@ const deliverOwner = async (
       return;
     }
     sent += 1;
-    remember(ownerId, delivered, pack);
     const queuedIds = pack.items.flatMap((item) => (item.queued ? [item.queued.id] : []));
     if (queuedIds.length) {
       try {

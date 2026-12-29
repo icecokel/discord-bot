@@ -1,38 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { AiTool, GenerationOptions } from "../ai-types";
+import type { GenerationOptions } from "../ai-types";
 
 export const DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5";
-// Each round is one API call; a mail question normally needs a search and a read or two.
-const MAX_TOOL_ROUNDS = 8;
-const MAX_TOOL_RESULT_LENGTH = 40_000;
-
-const runTool = async (
-  tools: AiTool[],
-  block: Anthropic.ToolUseBlock,
-): Promise<Anthropic.ToolResultBlockParam> => {
-  const tool = tools.find((candidate) => candidate.name === block.name);
-  try {
-    if (!tool) throw new Error(`알 수 없는 도구입니다: ${block.name}`);
-    const input = block.input && typeof block.input === "object" ? block.input as Record<string, unknown> : {};
-    const output = await tool.run(input);
-    console.log(`[ClaudeProvider] 도구 실행: ${block.name}`);
-    return {
-      type: "tool_result",
-      tool_use_id: block.id,
-      content: output.length > MAX_TOOL_RESULT_LENGTH
-        ? `${output.slice(0, MAX_TOOL_RESULT_LENGTH)}\n...(결과가 길어 잘렸습니다)`
-        : output,
-    };
-  } catch (error) {
-    console.error(`[ClaudeProvider] 도구 실패: ${block.name}`);
-    return {
-      type: "tool_result",
-      tool_use_id: block.id,
-      is_error: true,
-      content: error instanceof Error ? error.message.slice(0, 300) : "도구 실행에 실패했습니다.",
-    };
-  }
-};
+const MAX_OUTPUT_TOKENS = 4096;
 
 export class ClaudeProvider {
   async generateText(
@@ -49,58 +19,25 @@ export class ClaudeProvider {
       timeout: Number.isFinite(timeout) && timeout > 0 ? timeout : 45_000,
       maxRetries: 0,
     });
-    const maxTokens = options.config?.maxOutputTokens ?? 4096;
     const system = [
       options.systemInstruction,
       options.responseMimeType === "application/json"
         ? "Respond with valid JSON only. Do not include markdown, prose, or code fences."
         : undefined,
     ].filter(Boolean).join("\n\n");
-    const content: Anthropic.ContentBlockParam[] = [
-      ...(options.imageUrls || []).map((url): Anthropic.ImageBlockParam => ({
-        type: "image",
-        source: { type: "url", url },
-      })),
-      { type: "text", text: prompt },
-    ];
 
-    const tools = options.tools || [];
-    const messages: Anthropic.MessageParam[] = [{ role: "user", content }];
-    const request = {
+    const response = await this.createMessage(client, {
       model: process.env.CLAUDE_MODEL || DEFAULT_CLAUDE_MODEL,
-      max_tokens: Number.isSafeInteger(maxTokens) && maxTokens > 0 ? maxTokens : 4096,
+      max_tokens: MAX_OUTPUT_TOKENS,
       ...(system ? { system } : {}),
-      ...(tools.length ? {
-        tools: tools.map((tool): Anthropic.Tool => ({
-          name: tool.name,
-          description: tool.description,
-          input_schema: tool.inputSchema,
-        })),
-      } : {}),
       ...(options.responseJsonSchema ? {
         output_config: {
           format: { type: "json_schema" as const, schema: options.responseJsonSchema },
         },
       } : {}),
-    };
-
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-      const response = await this.createMessage(client, { ...request, messages: [...messages] });
-      if (response.stop_reason === "tool_use" && tools.length) {
-        const toolUses = response.content.filter(
-          (block): block is Anthropic.ToolUseBlock => block.type === "tool_use",
-        );
-        // Keep the whole assistant turn (thinking blocks included) and answer every call at once.
-        messages.push({ role: "assistant", content: response.content });
-        messages.push({
-          role: "user",
-          content: await Promise.all(toolUses.map((block) => runTool(tools, block))),
-        });
-        continue;
-      }
-      return this.readText(response);
-    }
-    throw new Error("Claude 도구 호출이 너무 많아 중단했습니다. 질문 범위를 좁혀 다시 시도해주세요.");
+      messages: [{ role: "user", content: [{ type: "text", text: prompt }] }],
+    });
+    return this.readText(response);
   }
 
   private async createMessage(
