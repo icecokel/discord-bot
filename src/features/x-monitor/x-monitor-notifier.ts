@@ -1,4 +1,4 @@
-import type { Client } from "discord.js";
+import type { Destination } from "../../utils/zerocola-outbox";
 import { saveXMonitorState } from "../../utils/x-monitor-store";
 import type { XMonitorState } from "../../utils/x-monitor-store";
 import { buildXMessages, isXQuietTime } from "./x-monitor-message";
@@ -6,7 +6,7 @@ import { sendNotifications } from "../../utils/notification-batch";
 import type { NotificationSender } from "../../utils/notification-batch";
 
 export const sendXNotifications = async (
-  client: Client,
+  client: Destination,
   ownerId: string,
   state: XMonitorState,
   now: () => Date,
@@ -20,6 +20,7 @@ export const sendXNotifications = async (
   let sent = 0;
   await send(ownerId, messages.map(message => ({
     content: message.content,
+    eventKey: "x-" + message.progress.map(p => p.id + "/" + p.sentParts).join(","),
     shouldSend: () => !isXQuietTime(now()),
     // X keeps its own outbox (translation, delivery IDs, partial progress), so it is delivered
     // directly alongside the queue and follows the same quiet hours through shouldSend.
@@ -28,6 +29,7 @@ export const sendXNotifications = async (
       if (!delivered) throw new Error("X 알림은 직접 전송되어야 합니다.");
       (state.deliveries ??= []).push({
         sentAt: now().toISOString(), recipientId: ownerId,
+        ...(delivered.destination ? { destination: delivered.destination } : {}),
         channelId: delivered.channelId, messageId: delivered.id,
         content,
         postIds: [...new Set(message.progress.map(part => part.id))],

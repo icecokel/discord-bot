@@ -3,10 +3,6 @@ const mockRunGitHubActionsMonitor = jest.fn();
 jest.mock("../src/features/github-actions-monitor/github-actions-monitor-service", () => ({
   runGitHubActionsMonitor: (...args) => mockRunGitHubActionsMonitor(...args),
 }));
-const mockSendGitHubTrending = jest.fn();
-jest.mock("../src/features/github-trending/github-trending-service", () => ({
-  sendGitHubTrending: (...args) => mockSendGitHubTrending(...args),
-}));
 jest.mock("../src/features/x-monitor/x-monitor-service", () => ({ runXMonitor: (...args) => mockRunXMonitor(...args) }));
 const mockCronSchedule = jest.fn();
 const mockGetShortTermForecast = jest.fn();
@@ -67,7 +63,6 @@ const scheduleById = (id) => SCHEDULE_DEFINITIONS.find((schedule) => schedule.id
 const MORNING_BRIEFING_SCHEDULE = scheduleById("morning-briefing");
 const JOB_POSTINGS_SCHEDULE = scheduleById("job-postings");
 const GITHUB_ACTIONS_SCHEDULE = scheduleById("github-actions");
-const GITHUB_TRENDING_SCHEDULE = scheduleById("github-trending");
 const registeredIds = () =>
   mockRegisterScheduleDefinitions.mock.calls.at(-1)[0].map((schedule) => schedule.id);
 
@@ -106,10 +101,7 @@ describe("private scheduler morning briefing", () => {
     mockRunXMonitor.mockResolvedValue({ status: "success", detail: "전송 0건" });
     mockRunGitHubActionsMonitor.mockReset();
     mockRunGitHubActionsMonitor.mockResolvedValue({ status: "success", detail: "새 실패 없음" });
-    mockSendGitHubTrending.mockReset();
-    mockSendGitHubTrending.mockResolvedValue({ status: "success", detail: "트렌딩 10개 알림 등록" });
     delete process.env.X_MONITOR_ENABLED;
-    delete process.env.GITHUB_TRENDING_ENABLED;
     delete process.env.GITHUB_ACTIONS_MONITOR_ENABLED;
     process.env.ADMIN_ID = "admin-id";
     delete process.env.WEATHER_ADMIN_REGION;
@@ -154,7 +146,7 @@ describe("private scheduler morning briefing", () => {
     const scheduler = new PrivateScheduler({ users: { fetch: jest.fn() } });
     scheduler.start();
     expect(registeredIds()).toEqual([
-      "morning-briefing", "tomorrow-weather", "job-postings", "github-actions", "github-trending",
+      "morning-briefing", "tomorrow-weather", "job-postings", "github-actions",
     ]);
     expect(mockCronSchedule).toHaveBeenCalledTimes(1);
     expect(mockCronSchedule).toHaveBeenCalledWith(
@@ -681,8 +673,8 @@ describe("private scheduler morning briefing", () => {
 
   test("retries a failed DM from the queue after its backoff", async () => {
     const { loadNotificationQueue } = require("../src/utils/notification-queue-store");
-    mockSendGitHubTrending.mockImplementationOnce(async (ownerId, deliver) => {
-      await deliver(ownerId, [{ content: "🔥 트렌딩" }]);
+    mockRunGitHubActionsMonitor.mockImplementationOnce(async (deliver, ownerId) => {
+      await deliver(ownerId, [{ content: "배포 복구" }]);
       return { status: "success", detail: "ok" };
     });
     const send = jest.fn().mockRejectedValueOnce(new Error("DM closed")).mockResolvedValue({ id: "2", channelId: "dm" });
@@ -693,32 +685,11 @@ describe("private scheduler morning briefing", () => {
     expect(send).toHaveBeenCalledTimes(1);
     await scheduler.runDueSchedules(new Date("2026-07-18T01:01:00Z"));
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[1][0].content).toBe("🔥 트렌딩");
+    expect(send.mock.calls[1][0].content).toBe("배포 복구");
     expect(loadNotificationQueue().entries).toEqual([]);
   });
 
-  test("sends the GitHub trending digest at 10:00 KST and records it", async () => {
-    mockSendGitHubTrending.mockImplementation(async (ownerId, deliver) => {
-      await deliver(ownerId, [{ content: "🔥 GitHub 트렌딩 Top 10" }]);
-      return { status: "partial", detail: "트렌딩 10개 알림 등록 · 기여 여부 확인 실패 1건" };
-    });
-    const send = jest.fn().mockResolvedValue({ id: "1", channelId: "dm" });
-    const scheduler = new PrivateScheduler({ users: { fetch: jest.fn().mockResolvedValue({ send }) } });
-    await scheduler.runDueSchedules(new Date("2026-07-18T01:00:00Z"));
-    expect(mockSendGitHubTrending).toHaveBeenCalledWith("admin-id", expect.any(Function));
-    expect(send.mock.calls[0][0].content).toBe("🔥 GitHub 트렌딩 Top 10");
-    expect(mockRecordScheduleRunCompletion).toHaveBeenCalledWith(
-      GITHUB_TRENDING_SCHEDULE, "partial", "트렌딩 10개 알림 등록 · 기여 여부 확인 실패 1건",
-    );
-    await scheduler.runDueSchedules(new Date("2026-07-18T01:10:00Z"));
-    expect(mockSendGitHubTrending).toHaveBeenCalledTimes(1);
-  });
 
-  test("GITHUB_TRENDING_ENABLED를 끄면 깃 트렌드를 등록하지 않는다", () => {
-    process.env.GITHUB_TRENDING_ENABLED = "off";
-    new PrivateScheduler({ users: { fetch: jest.fn() } }).start();
-    expect(registeredIds()).not.toContain("github-trending");
-  });
 });
 
  test("registers the enabled X schedule every 20 minutes using the common service", async () => {

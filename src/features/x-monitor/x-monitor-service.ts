@@ -1,4 +1,4 @@
-import type { Client } from "discord.js";
+import type { Destination } from "../../utils/zerocola-outbox";
 import type { NotificationSender } from "../../utils/notification-batch";
 import { translateXPost } from "./x-post-translation";
 import { fetchXProfile } from "./x-profile-source";
@@ -16,12 +16,12 @@ const safeError = (error: unknown): string => {
   if (error instanceof Error && /^(X 감시|parse-failed:|auth-required:|blocked:|fetch-failed:)/.test(error.message)) {
     return error.message.slice(0, 160);
   }
-  return "X 처리 실패: 브라우저 설치·인증·DM 권한 및 저장소 상태를 확인하세요.";
+  return "X 처리 실패: 브라우저 설치·인증·알림 권한 및 저장소 상태를 확인하세요.";
 };
 
 /** Always run through runSchedule: it prevents overlapping runs and records the result. */
 export const runXMonitor = async (
-  client: Client,
+  client: Destination,
   now: () => Date = () => new Date(),
   send?: NotificationSender,
 ): Promise<ScheduleTaskResult> => {

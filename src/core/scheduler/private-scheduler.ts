@@ -1,5 +1,6 @@
 import cron from "node-cron";
-import type { Client } from "discord.js";
+import { TOPICS, ZeroColaOutbox } from "../../utils/zerocola-outbox";
+import type { Destination } from "../../utils/zerocola-outbox";
 import { runNotificationBatch } from "../../utils/notification-batch";
 import type { NotificationSender } from "../../utils/notification-batch";
 import { getKstHour } from "../../utils/quiet-hours";
@@ -14,7 +15,7 @@ const isDue = (schedule: ScheduleDefinition, date: Date): boolean =>
   schedule.minutes.includes(date.getUTCMinutes());
 
 export class PrivateScheduler {
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Destination) {}
 
   public start(): void {
     try {
@@ -27,7 +28,7 @@ export class PrivateScheduler {
     cron.schedule("* * * * *", ({ date }) => this.runDueSchedules(date), {
       timezone: "Asia/Seoul",
     });
-    console.log("[PrivateScheduler] 같은 시각의 관리자 DM을 모아 보내는 스케줄러가 시작되었습니다.");
+    console.log("[PrivateScheduler] 알림 스케줄러를 시작했습니다.");
   }
 
   /**
@@ -37,7 +38,13 @@ export class PrivateScheduler {
   public async runDueSchedules(date: Date): Promise<void> {
     const due = getEnabledScheduleDefinitions().filter((schedule) => isDue(schedule, date));
     const tasks = due.map((schedule) => (send: NotificationSender) =>
-      runSchedule(schedule, { client: this.client, ownerId: process.env.ADMIN_ID, send }));
+      runSchedule(schedule, {
+        client: this.client,
+        ownerId: process.env.ADMIN_ID,
+        send: this.client instanceof ZeroColaOutbox
+          ? (id, messages) => send(id, messages.map(message => ({ ...message, topic: TOPICS[schedule.id] })))
+          : send,
+      }));
     await runNotificationBatch(this.client, tasks, { now: () => date });
   }
 }

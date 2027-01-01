@@ -37,13 +37,12 @@ jobs:
             {
             "ADMIN_ID": ${{ toJSON(secrets.ADMIN_ID) }},
             "ANTHROPIC_API_KEY": ${{ toJSON(secrets.ANTHROPIC_API_KEY) }},
-            "DISCORD_BOT_TOKEN": ${{ toJSON(secrets.DISCORD_BOT_TOKEN) }},
             "GH_TOKEN": ${{ toJSON(secrets.GH_TOKEN) }},
             "WEATHER_SHORT_API_KRY": ${{ toJSON(secrets.WEATHER_SHORT_API_KRY) }}
             }
           BOT_VARS_JSON: ${{ toJSON(vars) }}
         run: node scripts/render-production-env.cjs "$RUNNER_TEMP/production.env"
-      - name: Deploy locally and verify Discord login
+      - name: Deploy locally and verify ZeroCola collector
         run: |
           if [ -s "$RUNNER_TEMP/production.env" ]; then
             export RENDERED_ENV_FILE="$RUNNER_TEMP/production.env"

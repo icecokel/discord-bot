@@ -1,5 +1,6 @@
 import { MessageFlags } from "discord.js";
-import type { Client, Message } from "discord.js";
+import { ZeroColaOutbox } from "./zerocola-outbox";
+import type { Destination, Receipt, Topic } from "./zerocola-outbox";
 import {
   loadNotificationQueue,
   markNotificationsDelivered,
@@ -17,10 +18,12 @@ const LABEL_DELAY_MS = 5 * 60 * 1000;
  * delivered Discord message (X records message IDs). It still shares DMs with queued entries.
  */
 export interface DirectNotification {
+  eventKey?: string;
+  topic?: Topic;
   ownerId: string;
   content: string;
   shouldSend?: () => boolean;
-  onDelivered: (message: Message, content: string) => void;
+  onDelivered: (message: Receipt, content: string) => void;
   onFailed: (error: unknown) => void;
 }
 
@@ -81,7 +84,7 @@ const errorText = (error: unknown): string =>
   error instanceof Error && error.message ? error.message : String(error || "알 수 없는 오류");
 
 const deliverOwner = async (
-  client: Client,
+  client: Destination,
   ownerId: string,
   packs: Pack[],
   now: Date,
@@ -104,7 +107,7 @@ const deliverOwner = async (
 
   let user;
   try {
-    user = await client.users.fetch(ownerId);
+    if (!(client instanceof ZeroColaOutbox)) user = await client.users.fetch(ownerId);
   } catch (error) {
     failFrom(0, error);
     return;
@@ -116,14 +119,22 @@ const deliverOwner = async (
     const items = original.items.filter((item) => item.direct?.shouldSend?.() !== false);
     if (!items.length) continue;
     const pack = items.length === original.items.length ? original : packItems(items)[0];
-    let delivered: Message;
+    let delivered: Receipt;
     try {
-      delivered = await user.send({
-        content: pack.content,
-        allowedMentions: { parse: [] },
-        // Only the first DM of a dispatch makes a sound.
-        ...(sent > 0 ? { flags: MessageFlags.SuppressNotifications } : {}),
-      });
+      if (client instanceof ZeroColaOutbox) {
+        delivered = client.publish(ownerId, items.map(({ queued, direct, text }) => {
+          const key = queued?.id ?? direct?.eventKey;
+          if (!key) throw new Error("알림 중복 방지 키가 없습니다.");
+          return { key, text, kind: queued?.topic ?? direct?.topic ?? "batch" };
+        }), pack.content, now);
+      } else {
+        if (!user) throw new Error("수신자 없음");
+        delivered = await user.send({
+          content: pack.content,
+          allowedMentions: { parse: [] },
+          ...(sent > 0 ? { flags: MessageFlags.SuppressNotifications } : {}),
+        });
+      }
     } catch (error) {
       failFrom(index, error);
       return;
@@ -151,7 +162,7 @@ const deliverOwner = async (
 };
 
 const runDispatch = async (
-  client: Client,
+  client: Destination,
   now: Date,
   direct: DirectNotification[],
 ): Promise<DispatchResult> => {
@@ -198,11 +209,11 @@ const runDispatch = async (
 let chain: Promise<unknown> = Promise.resolve();
 
 /**
- * Drains the notification queue (plus any direct notifications) into Discord DMs.
+ * Dispatches queued and direct notifications to the selected destination.
  * Runs one at a time so overlapping minute ticks never send the same entry twice.
  */
 export const dispatchNotifications = (
-  client: Client,
+  client: Destination,
   options: { now?: () => Date; direct?: DirectNotification[] } = {},
 ): Promise<DispatchResult> => {
   const run = chain.then(() => runDispatch(client, (options.now || (() => new Date()))(), options.direct || []));

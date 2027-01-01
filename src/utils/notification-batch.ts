@@ -1,4 +1,4 @@
-import type { Client, Message } from "discord.js";
+import type { Destination, Receipt, Topic } from "./zerocola-outbox";
 import { enqueueNotifications } from "./notification-queue-store";
 import { dispatchNotifications } from "./notification-dispatcher";
 import type { DirectNotification } from "./notification-dispatcher";
@@ -8,18 +8,20 @@ import type { DirectNotification } from "./notification-dispatcher";
  * — not each source — is held during quiet hours (23:00~06:00 KST) and retried after failures.
  */
 export interface Notification {
+  topic?: Topic;
+  eventKey?: string;
   content: string;
   /** Only for direct delivery: re-checked right before the DM is sent. */
   shouldSend?: () => boolean;
   /**
    * Queued: called once the notification is safely stored in the queue (`message` is undefined),
    * so the source can mark it done; the queue owns delivery from then on.
-   * Direct: called with the delivered Discord message.
+   * Direct: called with the durable destination receipt.
    */
-  onSent?: (message: Message | undefined, content: string) => void;
+  onSent?: (message: Receipt | undefined, content: string) => void;
   /**
-   * "direct" skips the queue for sources that keep their own outbox and need the delivered
-   * message (X). They follow quiet hours themselves through shouldSend.
+   * "direct" skips the queue for sources that keep their own outbox and need a delivery
+   * receipt (X). They follow quiet hours themselves through shouldSend.
    */
   delivery?: "queue" | "direct";
 }
@@ -53,7 +55,8 @@ const submit = (
 
   const queued = prepared.filter((message) => message.delivery !== "direct");
   enqueueNotifications(
-    queued.map(({ content }) => ({
+    queued.map(({ content, topic }) => ({
+      ...(topic ? { topic } : {}),
       ownerId,
       content,
       ...(order !== undefined ? { order } : {}),
@@ -77,6 +80,8 @@ const submit = (
       direct.push({
         ownerId,
         content: message.content,
+        eventKey: message.eventKey,
+        topic: message.topic,
         shouldSend: () => {
           const send = message.shouldSend?.() !== false;
           if (!send) resolve();
@@ -95,7 +100,7 @@ const submit = (
 
 /** Queues one source's notifications and dispatches right away, outside a scheduled minute. */
 export const sendNotifications = async (
-  client: Client,
+  client: Destination,
   ownerId: string,
   messages: Notification[],
   options: DeliveryOptions = {},
@@ -108,11 +113,11 @@ export const sendNotifications = async (
 
 /**
  * Runs one minute's scheduled tasks, then dispatches the queue once so everything produced in
- * the same minute shares DMs where it fits. Dispatch also runs with no tasks, which delivers
+ * the same minute shares a batch where it fits. Dispatch also runs with no tasks, which delivers
  * retries and releases the overnight hold at 06:00.
  */
 export const runNotificationBatch = async (
-  client: Client,
+  client: Destination,
   tasks: ((send: NotificationSender) => Promise<unknown>)[],
   options: DeliveryOptions = {},
 ): Promise<void> => {

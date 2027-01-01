@@ -1,5 +1,4 @@
 import { runGitHubActionsMonitor } from "../../features/github-actions-monitor/github-actions-monitor-service";
-import { sendGitHubTrending } from "../../features/github-trending/github-trending-service";
 import { sendJobPostingNotifications } from "../../features/job-monitor/job-posting-notifier";
 import {
   sendMorningBriefing,
@@ -16,7 +15,7 @@ const unlessTurnedOff = (envName: string) => (): boolean =>
 
 /**
  * 모든 스케줄의 유일한 정의다. 추가·삭제·시각 변경은 여기만 고치면 실행, 실행 원장,
- * /관리자 스케줄상태에 함께 반영된다. 같은 시각의 알림은 이 순서대로 한 DM에 합친다.
+ * /관리자 스케줄상태에 함께 반영된다. 같은 시각의 알림은 이 순서대로 한 알림에 합친다.
  */
 export const SCHEDULE_DEFINITIONS: readonly ScheduleDefinition[] = [
   {
@@ -57,14 +56,6 @@ export const SCHEDULE_DEFINITIONS: readonly ScheduleDefinition[] = [
     minutes: [0, 10, 20, 30, 40, 50],
     isEnabled: unlessTurnedOff("GITHUB_ACTIONS_MONITOR_ENABLED"),
     run: ({ ownerId, send }) => runGitHubActionsMonitor(send, ownerId),
-  },
-  {
-    id: "github-trending",
-    label: "깃 트렌드",
-    hours: [10],
-    minutes: [0],
-    isEnabled: unlessTurnedOff("GITHUB_TRENDING_ENABLED"),
-    run: ({ ownerId, send }) => sendGitHubTrending(ownerId, send),
   },
 ];
 

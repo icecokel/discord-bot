@@ -24,7 +24,7 @@ test("renders secrets and variables into a 600 .env that dotenv reads back exact
   const tricky = "p@ss word#1 $HOME \\n";
   const result = runRender(
     { github_token: "ghs_workflow", DISCORD_BOT_TOKEN: "discord", GH_TOKEN: "github_pat_x", GMAIL_APP_PASSWORD: tricky, MULTI: "a\nb", QUOTE: "it's" },
-    { ADMIN_ID: "123", GH_ACTIONS_MONITOR_REPO: "icecokel/VSCoke", GITHUB_TRENDING_ENABLED_UNUSED: undefined },
+    { ADMIN_ID: "123", GH_ACTIONS_MONITOR_REPO: "icecokel/VSCoke", GITHUB_ACTIONS_MONITOR_ENABLED_UNUSED: undefined },
   );
   expect(result.status).toBe(0);
   expect(fs.statSync(result.output).mode & 0o777).toBe(0o600);
@@ -48,10 +48,11 @@ test("skips listed secrets that are not set (toJSON of an unset secret is an emp
   expect([...entries.keys()].sort()).toEqual(["ADMIN_ID", "DISCORD_BOT_TOKEN", "X_MONITOR_ENABLED"]);
 });
 
-test("every secret uploaded by the migration script is listed in the deploy workflow", () => {
+test("collector receives source settings without a Discord login", () => {
   const workflow = fs.readFileSync(path.resolve(__dirname, "../.github/workflows/main.yml"), "utf8");
   expect(workflow).not.toMatch(/toJSON\(secrets\)/);
-  for (const name of ["ADMIN_ID", "ANTHROPIC_API_KEY", "DISCORD_BOT_TOKEN", "GH_TOKEN", "WEATHER_SHORT_API_KRY"]) {
+  expect(workflow).not.toContain("secrets.DISCORD_BOT_TOKEN");
+  for (const name of ["ADMIN_ID", "ANTHROPIC_API_KEY", "GH_TOKEN", "WEATHER_SHORT_API_KRY"]) {
     expect(workflow).toContain(`"${name}": \${{ toJSON(secrets.${name}) }}`);
   }
 });
@@ -67,7 +68,7 @@ test("refuses to render without the settings the bot needs to start", () => {
   const result = runRender({ ANTHROPIC_API_KEY: "k" }, {});
   expect(result.status).toBe(1);
   expect(result.exists).toBe(false);
-  expect(result.stderr).toContain("DISCORD_BOT_TOKEN, ADMIN_ID");
+  expect(result.stderr).toContain("Missing required settings: ADMIN_ID");
 });
 
 test("rejects duplicates across secrets/variables and GH_ aliases", () => {
@@ -82,7 +83,7 @@ test("rejects duplicates across secrets/variables and GH_ aliases", () => {
 test("the migration script maps reserved names and keeps credentials secret", () => {
   expect(toGitHubName("GITHUB_TOKEN")).toBe("GH_TOKEN");
   expect(toGitHubName("GITHUB_ACTIONS_MONITOR_ENABLED")).toBe("GH_ACTIONS_MONITOR_ENABLED");
-  expect(toEnvName(toGitHubName("GITHUB_TRENDING_ENABLED"))).toBe("GITHUB_TRENDING_ENABLED");
+  expect(toEnvName(toGitHubName("GITHUB_ACTIONS_MONITOR_ENABLED"))).toBe("GITHUB_ACTIONS_MONITOR_ENABLED");
   for (const name of ["DISCORD_BOT_TOKEN", "ANTHROPIC_API_KEY", "GMAIL_APP_PASSWORD", "GMAIL_ADDRESS", "WEATHER_SHORT_API_KRY", "ADMIN_ID", "GITHUB_TOKEN"]) {
     expect([name, classify(name)]).toEqual([name, "secret"]);
   }

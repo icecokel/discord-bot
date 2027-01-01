@@ -17,6 +17,7 @@ export interface XPost {
 }
 
 export interface XDeliveryRecord {
+  destination?: "zerocola";
   sentAt: string;
   recipientId: string;
   channelId: string;

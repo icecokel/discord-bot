@@ -19,7 +19,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const REQUIRED = ["DISCORD_BOT_TOKEN", "ADMIN_ID"];
+const REQUIRED = ["ADMIN_ID"];
 // Provided by GitHub itself, not part of the bot configuration.
 const IGNORED = new Set(["github_token", "GITHUB_TOKEN"]);
 const NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;

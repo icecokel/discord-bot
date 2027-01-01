@@ -1,6 +1,10 @@
-# Discord 봇 운영과 배포
+# 제로콜라 수집기 운영과 배포
 
 ## 현재 운영 상태
+
+제로콜라 전환 후에도 OCI 러너와 서비스, 앱 경로는 유지한다. `dist/data/zerocola-outbox.json`은 수집기가 쓰고 Mac이 읽는다. `[ZeroCola] ready schedules=5`과 Mac의 수집 시각, 실제 카톡 수신을 각각 확인한다. Discord 로그인은 사용하지 않는다. 운영 데이터 파일을 삭제하거나 직접 수정하지 않는다.
+
+## 전환 이력
 
 2026-11-11 KST에 Discord 봇과 `main`의 빌드·배포를 춘천 OCI로 이관했다. 앱 경로는 `/srv/discord-bot`(전용 계정 `discord-bot` 소유, 계정 분리 전에는 `/home/ubuntu/discord-bot`)이고, Linux ARM64 러너 이름과 전용 레이블은 `discord-bot-oci`다. 봇과 러너의 systemd 서비스는 모두 활성화돼 있다. Mac의 봇 LaunchAgent `com.icecokel.discord-bot`은 중지하고 자동 시작을 해제했다. 기존 Mac 러너는 2026-11-15 GitHub 등록을 해제하고 삭제했다.
 
@@ -26,7 +30,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
 | --- | --- |
 | 상태 확인 | `systemctl is-active discord-bot.service actions.runner.icecokel-discord-bot.discord-bot-oci.service` |
 | 로그 | `journalctl -u discord-bot.service -n 100 --no-pager` |
-| 현재 실행의 로그인 | `journalctl _SYSTEMD_INVOCATION_ID=$(systemctl show -p InvocationID --value discord-bot.service) --no-pager -o cat \| grep 'Logged in as'` |
+| 현재 실행의 준비 기록 | `journalctl _SYSTEMD_INVOCATION_ID=$(systemctl show -p InvocationID --value discord-bot.service) --no-pager -o cat \| grep -F '[ZeroCola] ready schedules='` |
 | 봇 재시작 | `kill -TERM "$(systemctl show -p MainPID --value discord-bot.service)"` → systemd(`Restart=always`)가 약 10초 뒤 다시 띄운다. 이후 위 명령으로 새 실행의 로그인을 확인한다. |
 | 운영 데이터 보기 | `ls dist/data` (봇이 쓰는 중이므로 편집이 필요하면 먼저 확인받는다) |
 
@@ -42,7 +46,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
 1. GitHub의 `main` push를 춘천 OCI의 러너가 수신한다. 러너는 봇과 별도 systemd 서비스로 실행한다.
 2. [워크플로](../.github/workflows/main.yml)는 러너 checkout에서 운영 Node.js 26.15.1로 의존성 설치, 테스트, 타입 검사, 빌드를 수행하고 운영 `.env`를 만든다.
 3. [배포 스크립트](../scripts/deploy-oci.sh)는 OCI 로컬에서 운영 의존성을 준비하고 번들 두 개와 패키지 명세를 교체한다. 운영 설정은 앱 경로의 `.env`, 운영 이력은 `dist/data`, Chromium과 X 인증 상태는 `.local`에 보존한다.
-4. systemd가 봇을 재시작하면 **새 실행의 journal**에서 Discord 로그인을 확인한다. 게시 도중 실패하면 이전 번들과 의존성으로 복구한다. 복구 후 헬스 확인까지 실패하면 CI 오류 출력에 백업 경로가 표시된다.
+4. systemd가 봇을 재시작하면 **새 실행의 journal**에서 제로콜라 수집기 준비 기록을 확인한다. 게시 도중 실패하면 이전 번들과 의존성으로 복구한다. 복구 후 헬스 확인까지 실패하면 CI 오류 출력에 백업 경로가 표시된다.
 
 서비스 이름은 `discord-bot.service`와 `actions.runner.icecokel-discord-bot.discord-bot-oci.service`다. 러너는 GitHub에 아웃바운드로 연결하며, 작업 시작 훅은 `icecokel/discord-bot`의 `main` push와 해당 배포 워크플로를 확인한다. 서비스 설치는 [OCI 준비 스크립트](../scripts/prepare-oci-system.sh)의 `--with-oci-runner` 옵션을 사용한다.
 
@@ -57,7 +61,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot
 - 비밀값(토큰, API 키, 비밀번호, 이메일 주소, ID)은 **Secret**, 켜고 끄는 값·모델·지역·엔드포인트 같은 설정은 **Variable**에 둔다. 같은 이름을 양쪽에 두면 배포가 실패한다.
 - **Variable은 전부 자동으로 들어가지만, Secret은 [워크플로](../.github/workflows/main.yml)에 이름을 하나씩 적은 것만 들어간다.** 새 Secret을 추가하면 워크플로의 `BOT_SECRETS_JSON` 목록에 한 줄을 더한다. 모든 Secret을 통째로 넘기는 `toJSON(secrets)`는 self-hosted 러너에서 유출 패턴으로 보여 GitHub이 실행을 승인 대기로 묶는다(웹에서만 승인 가능). 목록에 있지만 GitHub에 설정하지 않은 Secret은 건너뛴다.
 - GitHub은 `GITHUB_`로 시작하는 이름을 막으므로 `GH_`로 저장한다. `GH_TOKEN`은 `.env`의 `GITHUB_TOKEN`, `GH_ACTIONS_MONITOR_REPO`는 `GITHUB_ACTIONS_MONITOR_REPO`가 된다.
-- `DISCORD_BOT_TOKEN`과 `ADMIN_ID`가 없으면 서버를 건드리지 않고 배포가 실패한다. GitHub에 봇 설정이 하나도 없으면 서버의 기존 `.env`를 그대로 쓴다(전환 전 상태).
+- `ADMIN_ID`가 없으면 서버를 건드리지 않고 배포가 실패한다. GitHub에 봇 설정이 하나도 없으면 서버의 기존 `.env`를 그대로 쓴다(전환 전 상태).
 - 배포 로그에는 키 이름만 나오고 값은 나오지 않는다.
 
 서버 `.env`를 다시 GitHub으로 옮겨야 할 때(예: 저장소 재생성)는 값이 로컬 디스크에 남지 않도록 파이프로 넘긴다. `discord-bot` 계정은 자기 `.env`를 `sudo` 없이 읽는다. `gh`는 저장소 소유 계정(icecokel) 토큰으로 실행한다.
@@ -75,7 +79,7 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot 'cat .env' |
 
 | 이름 | 용도 |
 | --- | --- |
-| `DISCORD_BOT_TOKEN`, `ADMIN_ID` | 필수. Discord 로그인과 알림을 받을 관리자 |
+| `ADMIN_ID` | 필수. 기존 큐와 X 이력의 논리 수신자. 배포 과정에서 Discord 토큰은 사용하지 않는다. |
 | `ANTHROPIC_API_KEY` | X 새 글 번역. 없으면 원문만 보낸다 |
 | `CLAUDE_MODEL`, `CLAUDE_TIMEOUT_MS` | 선택. 기본 `claude-sonnet-5-5`, 45000 |
 | `X_MONITOR_ENABLED` | `true`일 때만 X 감시를 켠다 |
@@ -84,7 +88,6 @@ ssh -F /Users/smlee/icecoke-ops/config/ssh-config oci-01-discordbot 'cat .env' |
 | `WEATHER_ADMIN_REGION` | 선택. 날씨 지역(기본 `서울`) |
 | `NOTIFICATION_QUIET_HOURS` | 선택. 야간 홀드 시간(기본 `23-6`, `off`로 끔) |
 | `GITHUB_ACTIONS_MONITOR_ENABLED`, `GITHUB_ACTIONS_MONITOR_REPO`, `GITHUB_ACTIONS_MONITOR_WORKFLOWS` | 선택. GitHub Actions 감시(기본 켜짐) |
-| `GITHUB_TRENDING_ENABLED` | 선택. 깃 트렌드(기본 켜짐) |
 | `GITHUB_TOKEN` | 선택. GitHub API 한도를 높인다(GitHub에는 `GH_TOKEN`으로 저장) |
 
 X 감시는 OCI에서 Xvfb의 창 모드로 실행하고, 인증 파일은 `.local/x-auth-state.json`에 둔다.
@@ -101,7 +104,6 @@ VSCoke GitHub Actions 실패 감시는 별도 설정 없이 기본 활성이다.
 
 X를 뺀 모든 알림은 `dist/data/notification-queue.json` 알림 큐에 쌓이고 발송기가 1분마다 DM으로 보낸다. 큐는 23:00~06:00 KST에 홀드됐다가 06:00에 발송되며, 시간대는 `NOTIFICATION_QUIET_HOURS`(기본 `23-6`, `off`로 끔)로 바꾼다. 큐 파일은 배포·재시작 중에도 보존해야 한다. 대기·재시도 상태는 `/관리자 스케줄상태`의 `알림 큐` 항목에서 확인한다. X 알림은 `dist/data/`의 자체 대기열에서 같은 야간 시간을 지켜 바로 보낸다.
 
-깃 트렌드는 별도 설정 없이 매일 10:00에 발송되며, 끄려면 `GITHUB_TRENDING_ENABLED=false`를 둔다. 기여 여부 확인이 GitHub API 속도 제한에 걸리면 `GITHUB_TOKEN`을 설정한다.
 
 ## 운영 전환
 

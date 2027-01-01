@@ -11,7 +11,7 @@ rendered_env="${RENDERED_ENV_FILE:-}"
 for file in "${artifacts[@]}"; do test -s "$repo_dir/$file"; done
 if [[ -n "$rendered_env" ]]; then
   test -s "$rendered_env"
-  grep -q '^DISCORD_BOT_TOKEN=' "$rendered_env"
+  grep -q '^ADMIN_ID=' "$rendered_env"
 fi
 cd "$app_dir"
 test -f .local/activate-oci
@@ -37,7 +37,7 @@ for file in "${artifacts[@]}"; do cp -p "$file" "$stage/previous/$file"; done
 )
 
 restart_bot() {
-  local pid invocation
+  local pid invocation ready="${1:-[ZeroCola] ready schedules=}"
   pid="$(systemctl show "$service" -p MainPID --value)"
   [[ "$pid" =~ ^[0-9]+$ && "$pid" -gt 1 ]] || return 1
   invocation="$(systemctl show "$service" -p InvocationID --value)"
@@ -47,7 +47,7 @@ restart_bot() {
     current="$(systemctl show "$service" -p InvocationID --value)"
     if [[ -n "$current" && "$current" != "$invocation" ]] &&
       systemctl is-active --quiet "$service" &&
-      journalctl "_SYSTEMD_INVOCATION_ID=$current" --no-pager -o cat | grep -F 'Logged in as' >/dev/null; then
+      journalctl "_SYSTEMD_INVOCATION_ID=$current" --no-pager -o cat | grep -F "$ready" >/dev/null; then
       return 0
     fi
     sleep 1
@@ -65,7 +65,9 @@ restore_on_error() {
     mv "$stage/previous/node_modules" node_modules
     for file in "${artifacts[@]}"; do cp -p "$stage/previous/$file" "$file"; done
     if [[ -f "$stage/previous/.env" ]]; then cp -p "$stage/previous/.env" .env; fi
-    if ! restart_bot; then
+    local previous_marker='[ZeroCola] ready schedules='
+    if ! grep -Fq "$previous_marker" dist/index.js; then previous_marker='Logged in as'; fi
+    if ! restart_bot "$previous_marker"; then
       echo "Previous release restored; verify the service before retrying. Backup: $stage" >&2
       exit "$rc"
     fi
@@ -87,4 +89,4 @@ for file in "${artifacts[@]}"; do
   mv -f "$stage/installing" "$file"
 done
 restart_bot
-echo "OCI bot restarted and logged in."
+echo "OCI ZeroCola collector restarted and ready."

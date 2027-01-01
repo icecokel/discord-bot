@@ -1,3 +1,4 @@
+import type { Topic } from "./zerocola-outbox";
 import { readJson, writeJson } from "./file-manager";
 
 const FILE_NAME = "notification-queue.json";
@@ -10,6 +11,7 @@ const MAX_RETRY_DELAY_MS = 30 * 60 * 1000;
 export interface QueuedNotification {
   id: string;
   ownerId: string;
+  topic?: Topic;
   content: string;
   enqueuedAt: string;
   /** Tie-breaker for entries queued in the same instant (a minute's tasks, in schedule order). */
@@ -28,7 +30,7 @@ export interface NotificationQueueState {
   droppedCount?: number;
 }
 
-export type NewQueuedNotification = Pick<QueuedNotification, "ownerId" | "content" | "order">;
+export type NewQueuedNotification = Pick<QueuedNotification, "ownerId" | "content" | "order" | "topic">;
 
 let sequence = 0;
 // Under Jest the queue lives on the test file's global so a setup hook can reset it without
@@ -86,7 +88,8 @@ export const enqueueNotifications = (
 ): QueuedNotification[] => {
   if (!entries.length) return [];
   const state = loadNotificationQueue();
-  const queued = entries.map(({ ownerId, content, order }): QueuedNotification => ({
+  const queued = entries.map(({ ownerId, content, order, topic }): QueuedNotification => ({
+    ...(topic ? { topic } : {}),
     id: `${now.getTime()}-${process.pid}-${(sequence += 1)}`,
     ownerId,
     content,

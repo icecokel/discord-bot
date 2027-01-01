@@ -1,4 +1,4 @@
-import type { Client } from "discord.js";
+import type { Destination } from "../../utils/zerocola-outbox";
 import type { NotificationSender } from "../../utils/notification-batch";
 import type { ScheduleInfo } from "../../utils/schedule-run-store";
 
@@ -8,7 +8,7 @@ export interface ScheduleTaskResult {
 }
 
 export interface ScheduleContext {
-  client: Client;
+  client: Destination;
   ownerId: string | undefined;
   send: NotificationSender;
 }
